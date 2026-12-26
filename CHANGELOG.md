@@ -1,8 +1,14 @@
 # Historique des versions
 
-Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
+Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis `node outils/empreintes.mjs <nouvelle version>`.
 
-## 1.3.0, 26 décembre 2026
+## 1.3.1, 26 décembre 2026
+- Corrigé : recharger la liste des sorties après le bouton Retour ouvrait la journée en cours.
+- Mise à jour tout ou rien : chaque fichier est vérifié par son empreinte avant l'installation.
+- Message et réparation à la place d'un écran vide si l'app ne démarre pas.
+- Numéro de version et « Vérifier les mises à jour » dans les réglages.
+
+## 1.3.0, 26 décembre 2026 (9724db6)
 - Section Ski et neige : bulletin, danger par étage, problèmes, demi-tour, observations, tests du manteau, retour. Aucune cote de stabilité.
 - Fiche des symboles, tendances, Beaufort et zones AEQ.
 - Calculs hors ligne : déclinaison (WMM2025), temps estimé selon la règle du guide, tendances de température et de pression, conversion UTM et latitude/longitude.
