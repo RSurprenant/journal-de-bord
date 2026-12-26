@@ -110,7 +110,7 @@ function pageSortie(s) {
     l.length ? [h('h2', {}, 'Jours'), h('ul', { class: 'liste' }, l.map((j, i) => h('li', {}, h('a', { class: 'ligne', href: `#/jour/${j.id}` }, h('h3', {}, `Jour ${i + 1}`),
       vivant(() => h('p', { class: 'doux' }, [dateJour(j) ? C.fmtDate(dateJour(j)) : lire(j, 'date') || 'Date à préciser', [departDe(j, 'nom'), arrivee(j, 'nom')].filter(Boolean).join(' vers ')].filter(Boolean).join(', '))))))),
     h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => { ajouterJour(s); page(); } }, 'Ajouter un jour'),
-      l.length > 1 && h('button', { class: 'btn lien', onclick: () => effacer(l.at(-1), `Jour ${l.length}`) }, `Supprimer le jour ${l.length}`)), blocSauvegarde()]
+      l.length > 1 && h('button', { class: 'btn lien', onclick: () => effacer(l.at(-1), `Jour ${l.length}`) }, `Supprimer le jour ${l.length}`)), h('div', {}, h('button', { class: 'btn', onclick: () => pdf(joursDe(s), nomSortie(s)) }, l.length > 1 ? `PDF de la sortie (${l.length} jours)` : 'PDF de la sortie')), blocSauvegarde()]
       : h('div', {}, h('button', { class: 'btn fort', onclick: () => creerJours(s) }, vivant(() => { const a = C.parseDate(lire(s, 'debut')), b = C.parseDate(lire(s, 'fin')), n = a && b ? C.ecartJours(a, b) + 1 : 1; return n > 1 && n <= 60 ? `Créer les ${n} jours` : 'Créer la journée'; }))),
     S.recs.has(s.id) && h('div', {}, h('button', { class: 'btn lien', onclick: () => { if (confirm(`Supprimer « ${nomSortie(s)} » et ses ${l.length} jour(s) ? Elle restera dans la corbeille, dans les réglages.`)) effacer(s, nomSortie(s), '#/'); } }, 'Supprimer la sortie'))];
 }
@@ -119,22 +119,78 @@ const lieu = (j, p, extra = {}) => [champ(j, `${p}_nom`, 'Endroit', extra.nom), 
   champ(j, `${p}_alt`, 'Altitude (m)', extra.alt), champ(j, `${p}_eau`, 'Source d’eau', extra.eau), champ(j, `${p}_site`, 'Détails du site', { long: true, ex: 'Refuge, toilette, foyer, places de tente, exposition', ...extra.site }),
   h('div', {}, champ(j, `${p}_zone`, 'Zone AEQ', { puces: AEQ, ...extra.zone }), h('details', { class: 'choix' }, h('summary', {}, 'Critères des zones'), h('p', { class: 'doux' }, 'Prends le niveau le plus élevé parmi les critères.'), h('table', {}, M.AEQ.map(([z, t]) => h('tr', {}, h('th', {}, z), h('td', {}, t))))))];
 
+/** Valeurs calculées ou reprises de la journée : les mêmes pour l'écran et le PDF. */
+function autos(j) {
+  const s = sortieDe(j), tot = () => calculs(j), reelle = () => C.parseDist(lire(j, 'distance'), 'km') ?? (lire(j, 'distance') ? null : tot().distance.t);
+  const v = (a, b) => { const x = C.parseHeure(a), y = C.parseHeure(b); return x !== null && y !== null ? (y - x + 1440) % 1440 : null; };
+  const f = {
+    date: () => { const d = C.parseDate(lire(s, 'debut')); return d ? C.plusJours(d, +lire(j, 'ordre') || 0).split('-').reverse().join('/') : null; },
+    distance: () => { const d = tot().distance; return d.n && !d.flou && tot().segs.some(x => x.arr !== null) ? C.fmtKm(d.t) : null; },
+    vitesse: () => { const c = tot(), d = reelle(); const x = c.reel.flou || (!lire(j, 'distance') && (c.distance.flou || c.reel.n < segments(j).length)) ? null : C.vitesse(d, c.reel.t); return x ? C.fmtNum(x, 2) : null; },
+    vitesseGlobale: () => { const c = tot(), fin = lire(j, 'arrivee') || lire(segments(j).at(-1), 'arrivee'); const x = !lire(j, 'distance') && (c.distance.flou || c.reel.n < segments(j).length) ? null : C.vitesse(reelle(), v(lire(j, 'depart'), fin)); return x ? C.fmtNum(x, 2) : null; },
+    arriveeEstimee: () => arriveeEstimee(j),
+    arrivee: () => (prochain(j) ? null : lire(segments(j).at(-1), 'arrivee') || null),
+    soleilLever: () => soleilJour(j)?.lever, soleilCoucher: () => soleilJour(j)?.coucher, arr_nom: () => arrivee(j, 'nom'), arr_coord: () => arrivee(j, 'coord'),
+  };
+  for (const k of ['lieu', 'activite', 'responsable']) f[k] = () => lire(s, k);
+  for (const k of ['cartes', 'declinaison', 'geodesie', 'guides']) f[k] = () => repris(k)(j);
+  for (const k of ['nom', 'coord', 'alt', 'eau', 'site', 'zone']) f[`dep_${k}`] = () => depuisVeille(j, k);
+  return f;
+}
+const joindre = (a, b) => [a, b].filter(Boolean).join(' '), pressionTxt = p => { const n = parseFloat(p.replace(',', '.')); return n > 500 ? unite(p, 'hPa') : n > 50 ? unite(p, 'kPa') : p; };
+const SENSIBLES = /^(Santé|Médicament|Accident) : /;
+/** Tout ce que le PDF imprime pour une journée. */
+function donneesPdf(j, sansSante) {
+  const s = sortieDe(j), l = joursDe(s), i = l.indexOf(j), au = autos(j), dj = dateJour(j), c = calculs(j), segs = segments(j), x = {};
+  for (const k of new Set([...Object.keys(j.f), ...Object.keys(au)])) { const e = lire(j, k), a = e ? '' : au[k]?.() || ''; x[k] = { t: e || a, a: !e }; }
+  if (dj) x.date.t = C.fmtDate(dj);
+  const somme = (o, f) => (o.n ? { t: f(o.t), a: true } : ''), pm = (a, b) => [a && `+${a.replace(/^\+\s*/, '')}`, b && `-${b.replace(/^[-−–]\s*/, '')}`].filter(Boolean).join('\n');
+  const flou = c.distance.flou + c.dplus.flou + c.dmoins.flou + c.estime.flou + c.reel.flou;
+  const releves = enfants(j.id, 'meteo').map(r => { const d = dateDe(r, j), h0 = lire(r, 'heure'); return { r, d, m: C.parseHeure(h0), p: C.periode(h0, d, dj), quand: [h0, d && d !== dj ? C.fmtDate(d, true) : ''].filter(Boolean).join(', ') }; }).sort((a, b) => (a.d || '').localeCompare(b.d || '') || (a.m ?? 1e4) - (b.m ?? 1e4));
+  const choisis = ['Matin', 'Après-midi', 'Soir', 'Nuit'].map(p => releves.find(o => o.p === p));
+  const cle = r => { const m = C.parseHeure(lire(r, 'heure')), d = dateDe(r, j); return m === null ? 1e6 : m + (dj && d > dj ? 1440 : 0); };
+  const notes = enfants(j.id, 'note').sort((a, b) => cle(a) - cle(b)), gardees = notes.filter(n => !sansSante || !SENSIBLES.test(lire(n, 'texte'))), otees = notes.length - gardees.length;
+  return {
+    titre: nomSortie(s), sous: `Jour ${i + 1} de ${l.length}${dj ? `, ${C.fmtDate(dj)}` : ''}`, numero: `${i + 1} de ${l.length}`, v: new Proxy(x, { get: (o, k) => o[k] || '' }), unites: (t, u) => (t ? unite(t, u) : ''),
+    segments: segs.map((g, n) => ({ nom: lire(g, 'nom'), coord: lire(g, 'coord'), azimut: lire(g, 'azimut'), distance: unite(lire(g, 'distance'), 'm'), deniv: pm(unite(lire(g, 'dplus'), 'm'), unite(lire(g, 'dmoins'), 'm')), terrain: lire(g, 'terrain'), estime: lire(g, 'estime'), reel: lire(g, 'reel') || (c.segs[n].calc !== null ? { t: C.fmtDuree(c.segs[n].calc), a: true } : '') })),
+    totaux: { distance: somme(c.distance, C.fmtKm), estime: somme(c.estime, C.fmtDuree), reel: somme(c.reel, C.fmtDuree), note: flou ? `${flou} valeur${flou > 1 ? 's' : ''} non comptée${flou > 1 ? 's' : ''}, nombre pas clair` : '',
+      deniv: c.dplus.n || c.dmoins.n ? { t: [c.dplus.n && `+${C.fmtNum(c.dplus.t)} m`, c.dmoins.n && `-${C.fmtNum(c.dmoins.t)} m`].filter(Boolean).join('\n'), a: true } : '' },
+    meteo: choisis.map(o => o && { ...Object.fromEntries(['temp', 'tempTend', 'ciel', 'nuages', 'precip', 'vent', 'ventDir', 'pressionTend', 'texte'].map(k => [k, lire(o.r, k)])), heureTxt: o.quand, pressionTxt: pressionTxt(lire(o.r, 'pression')) }),
+    autresReleves: releves.filter(o => !choisis.includes(o)).map(o => ({ quand: o.quand || 'Sans heure', t: texteMeteo(o.r) })),
+    notes: [...gardees.map(n => ({ quand: [lire(n, 'heure'), dateDe(n, j) !== dj && dateDe(n, j) ? C.fmtDate(dateDe(n, j), true) : ''].filter(Boolean).join(', '), t: lire(n, 'texte') })), ...(otees ? [{ quand: '', t: `${otees} note${otees > 1 ? 's' : ''} de santé ou d’accident retirée${otees > 1 ? 's' : ''} de ce PDF.` }] : [])],
+  };
+}
+async function fairePdf(js, nom, sansSante) {
+  toast('Création du PDF…');
+  try {
+    const { creerPdf } = await import('./pdf.js'), o = await creerPdf(js.map(j => donneesPdf(j, sansSante)), nom), u = URL.createObjectURL(new Blob([o], { type: 'application/pdf' }));
+    const fic = `${nom.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim()}.pdf`; h('a', { href: u, download: fic }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`Envoyé dans Téléchargements : ${fic}`);
+  } catch (e) { console.error(e); toast(`Le PDF n’a pas pu être créé (${e.message}). Tes données sont intactes.`); }
+}
+/** Demande quoi faire des notes de santé seulement s'il y en a. */
+function pdf(js, nom) {
+  if (!js.some(j => enfants(j.id, 'note').some(n => SENSIBLES.test(lire(n, 'texte'))))) return fairePdf(js, nom, false);
+  const fin = x => () => { d.close(); fairePdf(js, x ? `${nom} sans notes de santé` : nom, x); };
+  const d = h('dialog', { class: 'heure', 'aria-label': 'Notes de santé' }, h('h2', {}, 'Ce journal contient des notes de santé ou d’accident'), h('p', {}, 'Les notes marquées Santé, Médicament ou Accident peuvent être retirées si tu partages le PDF. Relis quand même les autres textes.'),
+    h('button', { class: 'btn fort', onclick: fin(true) }, 'Créer sans ces notes'), h('button', { class: 'btn', onclick: fin(false) }, 'Créer avec toutes les notes'), h('button', { class: 'btn lien', onclick: () => d.close() }, 'Annuler'));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+
 function pageJour(j) {
   const s = sortieDe(j), l = joursDe(s), i = l.indexOf(j), direct = enDirect(j), heure = { heure: () => direct }, H = new Date().getHours();
   const futur = (dateJour(j) || '') > auj(), du = k => ({ calc: () => lire(s, k), source: 'Repris de la sortie' }), hier = k => ({ calc: () => repris(k)(j), source: 'Repris du jour précédent' });
   const veille = k => ({ calc: () => depuisVeille(j, k), source: 'Repris de l’arrivée de la veille' }), dernier = k => ({ calc: () => (lire(segments(j).at(-1), k) || null), source: 'Repris du dernier point' });
-  const tot = () => calculs(j), reelle = () => C.parseDist(lire(j, 'distance'), 'km') ?? (lire(j, 'distance') ? null : tot().distance.t);
+  const tot = () => calculs(j), au = autos(j);
   const soleilChamp = (k, t) => champ(j, `soleil${t}`, `${t} du soleil`, { heure: () => false, calc: () => soleilJour(j)?.[k] || null, source: () => `Calculé pour ${soleilJour(j)?.nom}` });
-  const v = (a, b) => { const x = C.parseHeure(a), y = C.parseHeure(b); return x !== null && y !== null ? (y - x + 1440) % 1440 : null; };
   return [
     h('div', { class: 'haut' }, h('div', { class: 'rang' }, h('h1', {}, `Jour ${i + 1} de ${l.length}`), h('span', { style: 'margin-left:auto', class: 'rang' },
       l[i - 1] && h('a', { class: 'btn petit', href: `#/jour/${l[i - 1].id}` }, 'Jour précédent'), l[i + 1] && h('a', { class: 'btn petit', href: `#/jour/${l[i + 1].id}` }, 'Jour suivant'))),
       vivant(() => h('p', { class: 'doux' }, [dateJour(j) ? C.fmtDate(dateJour(j)) : lire(j, 'date') || 'Date à préciser', enTete(j, 'lieu'), enTete(j, 'activite')].filter(Boolean).join(', '))),
       vivant(() => { const x = soleilJour(j), a = lire(j, 'soleilLever') || x?.lever, b = lire(j, 'soleilCoucher') || x?.coucher; return (a || b) && h('p', { class: 'doux' }, [a && `Lever du soleil ${a}`, b && `coucher ${b}`].filter(Boolean).join(', ')); })),
-    h('div', { class: 'gauche' }, vivant(() => panneau(j, direct)), h('h2', {}, 'Déroulement'), vivant(() => fil(j)), blocSauvegarde()),
+    h('div', { class: 'gauche' }, vivant(() => panneau(j, direct)), h('h2', {}, 'Déroulement'), vivant(() => fil(j)), h('button', { class: 'btn', style: 'justify-self:start', onclick: () => pdf([j], `${nomSortie(s)} jour ${i + 1}${dateJour(j) ? ` ${dateJour(j)}` : ''}`) }, 'PDF de la journée'), blocSauvegarde()),
     h('div', { class: 'droite' },
       section(`${j.id}-plan`, 'Plan de la journée', futur, h('div', { class: 'grille' },
-        champ(j, 'date', 'Date', { date: true, calc: () => { const d = C.parseDate(lire(s, 'debut')); return d ? C.plusJours(d, +lire(j, 'ordre') || 0).split('-').reverse().join('/') : null; }, source: 'Selon le début de la sortie' }),
+        champ(j, 'date', 'Date', { date: true, calc: () => au.date(), source: 'Selon le début de la sortie' }),
         champ(j, 'lieu', 'Lieu', du('lieu')), champ(j, 'activite', 'Activité', du('activite')), champ(j, 'responsable', 'Responsable de sortie', du('responsable')),
         champ(j, 'cartes', 'Références des cartes', { ex: '1:50 000, 22N/08', ...hier('cartes') }), champ(j, 'declinaison', 'Déclinaison magnétique', { ex: '19° Ouest', ...hier('declinaison') }),
         champ(j, 'geodesie', 'Système géodésique', { ex: 'NAD83 / WGS84', ...hier('geodesie') }), champ(j, 'guides', 'Guides de référence', hier('guides')), champ(j, 'azimutSecours', 'Azimut de secours', { ex: '270°, vers la route 389' }),
@@ -144,14 +200,14 @@ function pageJour(j) {
         h('div', {}, h('button', { class: 'btn', onclick: () => { const x = ajouterSegment(j); page(); const e = document.getElementById(x.id); e.scrollIntoView({ block: 'center' }); e.querySelector('input').focus(); } }, 'Ajouter un segment')),
         vivant(() => { const c = tot(), f = (t, o, g) => (o.n || o.flou) ? h('span', {}, h('span', {}, `${t} `), g(o.t), o.flou ? ` (${o.flou} valeur${o.flou > 1 ? 's' : ''} non comptée${o.flou > 1 ? 's' : ''}, nombre pas clair)` : '') : null;
           const x = [f('Distance', c.distance, C.fmtKm), f('Montée', c.dplus, n => `+${C.fmtNum(n)} m`), f('Descente', c.dmoins, n => `-${C.fmtNum(n)} m`), f('Temps estimé', c.estime, C.fmtDuree), f('Temps réel', c.reel, C.fmtDuree)].filter(Boolean); return x.length ? h('div', { class: 'totaux' }, x) : null; }),
-        h('div', { class: 'grille' }, champ(j, 'distance', 'Distance parcourue (km)', { calc: () => { const d = tot().distance; return d.n && !d.flou && tot().segs.some(x => x.arr !== null) ? C.fmtKm(d.t) : null; }, source: 'Somme des segments' }),
-          champ(j, 'vitesse', 'Vitesse moyenne de déplacement (km/h)', { calc: () => { const c = tot(), d = reelle(); const x = c.reel.flou || (!lire(j, 'distance') && (c.distance.flou || c.reel.n < segments(j).length)) ? null : C.vitesse(d, c.reel.t); return x ? C.fmtNum(x, 2) : null; } }),
-          champ(j, 'vitesseGlobale', 'Vitesse globale, arrêts compris (km/h)', { calc: () => { const c = tot(), fin = lire(j, 'arrivee') || lire(segments(j).at(-1), 'arrivee'); const x = !lire(j, 'distance') && (c.distance.flou || c.reel.n < segments(j).length) ? null : C.vitesse(reelle(), v(lire(j, 'depart'), fin)); return x ? C.fmtNum(x, 2) : null; } }))),
+        h('div', { class: 'grille' }, champ(j, 'distance', 'Distance parcourue (km)', { calc: () => au.distance(), source: 'Somme des segments' }),
+          champ(j, 'vitesse', 'Vitesse moyenne de déplacement (km/h)', { calc: () => au.vitesse()}),
+          champ(j, 'vitesseGlobale', 'Vitesse globale, arrêts compris (km/h)', { calc: () => au.vitesseGlobale()}))),
       section(`${j.id}-matin`, 'Matin et départ', direct && H < 11, h('div', { class: 'grille' }, champ(j, 'lever', 'Heure du lever', heure), champ(j, 'depart', 'Heure du départ', heure), lieu(j, 'dep', { nom: veille('nom'), coord: veille('coord'), alt: veille('alt'), eau: veille('eau'), site: veille('site'), zone: veille('zone') }))),
       section(`${j.id}-prev`, 'Prévisions et soleil', false, h('div', { class: 'grille' }, champ(j, 'bulletin', 'Bulletin météo', { long: true, ex: 'AM, PM, soir, nuit' }), champ(j, 'interpretation', 'Mon interprétation sur le terrain', { long: true }), soleilChamp('lever', 'Lever'), soleilChamp('coucher', 'Coucher'), vivant(() => !soleilJour(j) && h('p', { class: 'doux large' }, !dateJour(j) ? 'Le soleil se calcule dès que la date de la journée est claire.' : 'Pour calculer le soleil, écris des coordonnées complètes (avec la zone, comme 19U) ou utilise ta position dans la page de la sortie.')))),
       section(`${j.id}-diner`, 'Dîner', direct && H >= 11 && H < 14, h('div', { class: 'grille' }, champ(j, 'dinerDebut', 'Début', heure), champ(j, 'dinerFin', 'Fin', heure), lieu(j, 'din'))),
       section(`${j.id}-rando`, 'Randonnée', false, h('div', { class: 'grille' }, champ(j, 'sentiers', 'Nom et numéro des sentiers'), champ(j, 'pente', 'Degré de pente'), champ(j, 'etatSentier', 'État du sentier', { long: true, ex: 'Sec, boueux, enneigé, glacé, arbres tombés' }), champ(j, 'autres', 'Autres données', { long: true }))),
-      section(`${j.id}-camp`, 'Camp et arrivée', direct && H >= 14, h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => arriveeEstimee(j) }), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => (prochain(j) ? null : lire(segments(j).at(-1), 'arrivee') || null), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
+      section(`${j.id}-camp`, 'Camp et arrivée', direct && H >= 14, h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => au.arriveeEstimee()}), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => au.arrivee(), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
       section(`${j.id}-bilan`, 'Bilan de la journée', false, champ(j, 'retro', 'Risques et obstacles rencontrés, observations', { long: true }), champ(j, 'commentaires', 'Autres informations et commentaires', { long: true, ex: 'Rapport d’accident n°, équipement à réparer, suivi d’une demande' })))];
 }
 /** Départ + temps estimés + dîner noté (sans le dîner s'il n'est pas noté). */
@@ -178,12 +234,11 @@ function panneau(j, direct) {
     direct && fait && lire(fait, 'arrivee') && !lire(fait, 'reparti') && h('button', { class: 'btn', onclick: () => { const t = maintenant(); ecrireChamp(fait, 'reparti', t); toast(`Reparti à ${t}`, () => ecrireChamp(fait, 'reparti', '')); } }, `Repartir de ${lire(fait, 'nom') || 'ce point'}`));
 }
 const unite = (v, u) => (/^[+\-−]?\d+([.,]\d+)?$/.test(v.trim()) ? `${v.trim()} ${u}` : v);
-function resumeMeteo(r) {
-  const p = lire(r, 'pression'), pn = parseFloat(p.replace(',', '.'));
-  const t = [[lire(r, 'temp') && unite(lire(r, 'temp'), '°C'), lire(r, 'tempTend')], [lire(r, 'ciel')], [lire(r, 'nuages')], [lire(r, 'precip')], [lire(r, 'vent') && `vent ${unite(lire(r, 'vent'), 'km/h')}`, lire(r, 'ventDir')], [p && (pn > 500 ? unite(p, 'hPa') : pn > 50 ? unite(p, 'kPa') : p), lire(r, 'pressionTend')], [lire(r, 'texte')]]
-    .map(x => x.filter(Boolean).join(' ')).filter(Boolean).join(', ');
-  return [M.trouver([lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip')].join(' ; ')).map(M.svg), ' ', t || 'Relevé vide'];
+function texteMeteo(r) {
+  const p = lire(r, 'pression');
+  return [joindre(lire(r, 'temp') && unite(lire(r, 'temp'), '°C'), lire(r, 'tempTend')), lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip'), joindre(lire(r, 'vent') && `vent ${unite(lire(r, 'vent'), 'km/h')}`, lire(r, 'ventDir')), joindre(pressionTxt(p), lire(r, 'pressionTend')), lire(r, 'texte')].filter(Boolean).join(', ') || 'Relevé vide';
 }
+const resumeMeteo = r => [M.trouver([lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip')].join(' ; ')).map(M.svg), ' ', texteMeteo(r)];
 function fil(j) {
   const it = [], dj = dateJour(j), cle = (t, d) => { const m = C.parseHeure(t); return m === null ? 1e6 : m + (dj && d && d > dj ? 1440 : 0); };
   const ev = (t, titre, sous, vers, cl) => t && it.push({ k: cle(t), t, titre, sous, vers, cl });

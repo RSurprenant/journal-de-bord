@@ -9,3 +9,5 @@ Journal de bord de plein air pour téléphone et ordinateur. Fonctionne entière
 Aucune compilation : ce sont des fichiers statiques. Tests des calculs : `npm test`. À chaque publication, changer `VERSION` dans `sw.js`.
 
 Polices Barlow et Barlow Condensed, licence SIL OFL (`fonts/OFL.txt`).
+
+PDF : [pdf-lib](https://github.com/Hopding/pdf-lib) et [@pdf-lib/fontkit](https://github.com/Hopding/fontkit), licence MIT (`vendor/`).
