@@ -30,9 +30,9 @@ async def m():
       q=g.locator('main .ico[title="Choisir l’heure"]').nth(i); await q.evaluate("e=>{e.closest('details').open=true;e.scrollIntoView({block:'center'})}"); await q.tap(); await D.get_by_role('button',name='14 h',exact=True).tap(); await D.get_by_role('button',name='30 min',exact=True).tap(); await D.get_by_role('button',name='Inscrire 14 h 30').tap(); r+=await q.evaluate("e=>e.closest('.saisie').querySelector('input').value")=='14 h 30'
     for l in ['Lever du soleil','Coucher du soleil']: await L(l).fill('')
     await w(); ck(f'les {n} champs heure de la page',r==n and n>=5,r)
-    await g.locator('details[id$=-prev]').evaluate('e=>e.open=true'); ck('source',await g.get_by_text('Calculé pour Forillon').count()==2)
+    await g.locator('details[id$=-prev]').evaluate('e=>e.open=true'); ck('source',await g.get_by_text('Calculé pour Forillon').count()==3)
     # GPS
-    await g.locator('details[id$=-camp]').evaluate('e=>e.open=true'); await B('Coordonnées : inscrire ma position',0).evaluate('e=>e.click()'); await w(400); v=await g.locator('input').evaluate_all("l=>l.map(e=>e.value).filter(x=>/^20U/.test(x))"); ck('gps',set(v)=={'20U 391 383 E, 5 409 614 N'},v); ck('soleil par coordonnées',await g.get_by_text('Calculé pour tes coordonnées').count()==2)
+    await g.locator('details[id$=-camp]').evaluate('e=>e.open=true'); await B('Coordonnées : inscrire ma position',0).evaluate('e=>e.click()'); await w(400); v=await g.locator('input').evaluate_all("l=>l.map(e=>e.value).filter(x=>/^20U/.test(x))"); ck('gps',set(v)=={'20U 391 383 E, 5 409 614 N'},v); ck('soleil par coordonnées',await g.get_by_text('Calculé pour tes coordonnées').count()==3)
     # date du jour
     await g.goto(U+'#/'); await g.get_by_role('button',name='Nouvelle sortie').click(); await B('Début : choisir la date').click(); td=dt.date.today().isoformat(); ok=await g.evaluate(f"prendre('{td}')"); await w(); y,mo,d=td.split('-'); ck('date du jour au premier clic',ok and await L('Début').input_value()==f'{d}/{mo}/{y}',await L('Début').input_value())
     await B('Fin : choisir la date').click(); await g.evaluate(f"prendre('{td}')"); await w(); await g.screenshot(path=SH+'a.png'); await g.get_by_role('button',name='Créer la journée').click(); await w()
