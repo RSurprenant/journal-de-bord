@@ -1,7 +1,7 @@
 import { ecrireChamp, lire } from './store.js';
 import { svg } from './symboles.js';
 import { parseDate, parseHeure, fmtDate, fmtHeure } from './calc.js';
-import { versUtm } from './soleil.js';
+import { versUtm, versLatLong, parseCoord, estUtm } from './soleil.js';
 export function h(tag, props, ...enf) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -35,10 +35,10 @@ export function champ(r, k, label, o = {}) {
   zone.value = lire(r, k);
   const ecrire = v => { ecrireChamp(r, k, v); if (zone.value !== v) zone.value = v; };
   zone.addEventListener('input', () => ecrire(zone.value));
-  const bas = h('div', { class: 'calcul', hidden: true }), lu = h('span', { class: 'aide', hidden: true }), sym = h('span');
+  const bas = h('div', { class: 'calcul', hidden: true }), lu = h('span', { class: 'aide', hidden: true }), conv = o.position && h('span', { class: 'calcul', hidden: true }), sym = h('span');
   const bloc = h('div', { class: `champ ${o.classe || ''}` }, h('label', { for: id }, label, ' ', sym), h('div', { class: 'saisie' }, zone,
     o.heure && boutonHeure(ecrire, zone, label), o.date && boutonDate(ecrire, zone, label), o.position && boutonPosition(ecrire, label)),
-    o.heure && o.heure() && h('button', { class: 'maintenant', type: 'button', 'aria-label': `${label} : maintenant`, onclick: () => ecrire(maintenant()) }, 'Maintenant'), bas, lu, o.aide && h('span', { class: 'aide' }, o.aide));
+    o.heure && o.heure() && h('button', { class: 'maintenant', type: 'button', 'aria-label': `${label} : maintenant`, onclick: () => ecrire(maintenant()) }, 'Maintenant'), bas, lu, conv, o.aide && h('span', { class: 'aide' }, o.aide));
   let cle = null;
   surMaj(() => {
     const v = lire(r, k), c = !v && o.calc ? o.calc() : null;
@@ -46,6 +46,7 @@ export function champ(r, k, label, o = {}) {
     zone.placeholder = c || o.ex || ''; bloc.classList.toggle('calc', !!c);
     const src = typeof o.source === 'function' ? o.source() : ''; if (cle !== `${c}|${src}`) { cle = `${c}|${src}`; bas.hidden = !c; bas.replaceChildren(...(c ? [(typeof o.source === 'function' ? o.source() : o.source) || 'Calculé', h('button', { type: 'button', 'aria-label': `Confirmer ${label} : ${c}`, onclick: () => ecrire(c) }, 'Confirmer')] : [])); }
     if (o.date) { const d = parseDate(v); lu.hidden = !v; lu.textContent = d ? fmtDate(d) : 'Date non reconnue, gardée telle quelle'; }
+    if (conv) { const x = v || c || '', p = parseCoord(x), u = estUtm(x); conv.hidden = !p; conv.textContent = p ? `${u ? 'Lat/long' : 'UTM'} : ${u ? versLatLong(p) : versUtm(...p)}${o.nad?.() ? '. Carte NAD27 : le GPS et cette conversion peuvent différer de la carte d’environ 200 m.' : ''}` : ''; }
     if (o.symboles) sym.replaceChildren(...o.symboles(v).map(svg));
   });
   if (o.puces) {

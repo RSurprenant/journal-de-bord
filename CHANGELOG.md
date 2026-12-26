@@ -1,0 +1,22 @@
+# Historique des versions
+
+Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
+
+## 1.3.0, 26 décembre 2026
+- Section Ski et neige : bulletin, danger par étage, problèmes, demi-tour, observations, tests du manteau, retour. Aucune cote de stabilité.
+- Fiche des symboles, tendances, Beaufort et zones AEQ.
+- Calculs hors ligne : déclinaison (WMM2025), temps estimé selon la règle du guide, tendances de température et de pression, conversion UTM et latitude/longitude.
+- Sauvegardes au format 2 (les fichiers de format 1 s'importent toujours).
+- Tests navigateur ajoutés au dépôt.
+
+## 1.2.0, 26 décembre 2026 (9d7babb)
+- PDF de la journée et de la sortie, créé hors ligne.
+
+## 1.1.1, 26 décembre 2026 (a89bc4c)
+- Sélecteur d'heure intégré à l'app.
+
+## 1.1.0, 26 décembre 2026 (044577c)
+- Date du jour corrigée, choix de l'heure, lever et coucher du soleil, position GPS.
+
+## 1.0.0, 26 décembre 2026 (4872fc9)
+- Sorties, itinéraire, randonnée, météo et notes, hors ligne, avec sauvegarde.

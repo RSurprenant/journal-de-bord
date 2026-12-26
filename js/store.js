@@ -1,7 +1,7 @@
 // Données : une fiche = { id, type, parent, f:{champ:texte}, t:{champ:horodatage}, h:[versions remplacées] }.
 // Chaque champ a son horodatage : l'import (et plus tard la synchro) fusionne champ par champ.
 export const recs = new Map();
-const TYPES = new Set(['sortie', 'jour', 'segment', 'meteo', 'note']);
+const TYPES = new Set(['sortie', 'jour', 'segment', 'meteo', 'note', 'neige', 'essai']);
 let db, ecoute = () => {}, etatEcoute = () => {};
 const canal = 'BroadcastChannel' in self ? new BroadcastChannel('journal') : null;
 export const surChangement = f => { ecoute = f; };
@@ -77,12 +77,12 @@ function fusionner(d, garder) {
   }
   return { neuf: 0, maj, versions };
 }
-export const exporter = () => JSON.stringify({ format: 'journal-de-bord', version: 1, date: new Date().toISOString(), fiches: [...recs.values()] }, null, 1);
+export const exporter = () => JSON.stringify({ format: 'journal-de-bord', version: 2, date: new Date().toISOString(), fiches: [...recs.values()] }, null, 1);
 
 export function importer(texte) {
   let j; try { j = JSON.parse(texte); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   if (j?.format !== 'journal-de-bord' || !Array.isArray(j.fiches)) throw new Error('Ce fichier ne vient pas du Journal de bord.');
-  if (j.version > 1) throw new Error('Cette sauvegarde vient d’une version plus récente de l’app. Mets l’app à jour, puis réessaie.');
+  if (j.version > 2) throw new Error('Cette sauvegarde vient d’une version plus récente de l’app. Mets l’app à jour, puis réessaie.');
   const propres = j.fiches.map(x => {
     if (!x || typeof x.id !== 'string' || !x.id || !TYPES.has(x.type) || typeof x.f !== 'object' || !x.f) throw new Error('Sauvegarde abîmée : une fiche est illisible. Rien n’a été importé.');
     const r = { id: x.id, type: x.type, parent: String(x.parent || ''), f: {}, t: {}, h: [] };

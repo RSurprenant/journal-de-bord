@@ -72,9 +72,10 @@ export async function creerPdf(jours, titre) {
       const besoin = 7 + hEt + hS + Math.max(Math.min(reste, 4), Math.min(mini, 4)) * PAS; if (y - besoin < BAS) { nouvelle(true); if (repete) { const t = repete; repete = null; rangee(t); repete = t; } }
       const n = Math.min(Math.max(reste, mini), Math.floor((y - BAS - 7 - hEt - hS) / PAS)), h = 7 + hEt + hS + n * PAS;
       for (const c of cs) {
+        const der = c.plus && c.lignes.length <= n ? c.lignes.length - 1 : -1;
         page.drawRectangle({ x: c.x, y: y - h, width: c.wpx, height: h, borderColor: li, borderWidth: .7, ...(c.tete && { color: fd }) });
         if (premier) { c.et.forEach((s, i) => ecrire(s, c.x + px, y - 9 - i * 9, B, 7.6, dx)); let sx = c.x + px; for (const s of c.syms || []) if (sx + 22 <= c.x + c.wpx) { symbole(s, sx, y - 3 - hEt, 22, enc); sx += 26; } if (c.vent) boussole(c.vent, c.x + px, y - 2 - hEt); }
-        c.lignes.splice(0, n).forEach((s, i) => ecrire(s, c.x + px, y - 10.5 - hEt - (c.tete ? 0 : hS) - i * PAS, c.f, c.t, c.a ? ble : enc));
+        c.lignes.splice(0, n).forEach((s, i) => { const yy = y - 10.5 - hEt - (c.tete ? 0 : hS) - i * PAS, bout = i === der && s.endsWith(c.plus) ? s.slice(0, -c.plus.length) : s; ecrire(bout, c.x + px, yy, c.f, c.t, c.a ? ble : enc); if (bout !== s) ecrire(c.plus, c.x + px + larg(bout, c.f, c.t), yy, c.f, c.t, ble); });
       }
       y -= h; premier = false;
     } while (cs.some(c => c.lignes.length));
@@ -102,9 +103,9 @@ export async function creerPdf(jours, titre) {
     y -= 6; titreSec('Météorologie', 150); const M = J.meteo;
     rangee([tete(1.1, ''), ...['Matin (6 h à 12 h)', 'Après-midi (12 h à 18 h)', 'Soir (18 h à 24 h)', 'Nuit (0 h à 6 h)'].map(x => tete(1.5, x))]);
     const ligne = (n, f, o = () => ({})) => rangee([tete(1.1, n), ...M.map(m => etq(1.5, '', m ? f(m) : '', m ? o(m) : {}))]), j2 = (...x) => x.filter(Boolean).join(' ');
-    ligne('Heure', m => m.heureTxt); ligne('Température', m => j2(J.unites(m.temp, '°C'), m.tempTend));
+    ligne('Heure', m => m.heureTxt); ligne('Température', m => j2(J.unites(m.temp, '°C'), m.tempTend || m.auto.tempTend), m => ({ plus: !m.tempTend && m.auto.tempTend }));
     ligne('Nuages et nébulosité', m => [m.ciel, m.nuages].filter(Boolean).join('\n'), m => ({ syms: trouver(`${m.ciel} ; ${m.nuages}`) }));
-    ligne('Précipitations et autres', m => m.precip, m => ({ syms: trouver(m.precip) })); ligne('Pression', m => j2(m.pressionTxt, m.pressionTend));
+    ligne('Précipitations et autres', m => m.precip, m => ({ syms: trouver(m.precip) })); ligne('Pression', m => j2(m.pressionTxt, m.pressionTend || m.auto.pressionTend), m => ({ plus: !m.pressionTend && m.auto.pressionTend }));
     ligne('Vent, force', m => J.unites(m.vent, 'km/h')); ligne('Vent, provenance', m => m.ventDir, m => ({ vent: m.ventDir.trim().toUpperCase().replace(/-/g, '') })); if (M.some(m => m?.texte)) ligne('Remarque', m => m.texte);
     rangee([etq(1, 'Lever du soleil', V.soleilLever), etq(1, 'Coucher du soleil', V.soleilCoucher)]);
     rangee([etq(1, 'Prévision météo : bulletin quotidien', V.bulletin, { min: 3 }), etq(1, 'Prévision météo : interprétation terrain', V.interpretation, { min: 3 })]);
@@ -113,6 +114,12 @@ export async function creerPdf(jours, titre) {
     y -= 6; titreSec('Données spécifiques à l’activité', 230);
     rangee([etq(2, 'Nom et numéro des sentiers', V.sentiers), etq(1, 'Dénivelé total', t.deniv), etq(1, 'Degré de pente', V.pente)]);
     rangee([etq(1, 'État du sentier', V.etatSentier, { min: 2 }), etq(1, 'Autres données', V.autres, { min: 2 })]);
+    if (J.ski) {
+      y -= 6; titreSec('Ski et neige', 150);
+      rangee([etq(3, 'Bulletin d’avalanche', V.avBulletin), etq(1, 'Heure de demi-tour', V.demiTour)]); rangee([etq(1, 'Danger, zone alpine', V.dangerAlpin), etq(1, 'Danger, limite forestière', V.dangerLimite), etq(1, 'Danger, sous la limite', V.dangerForet)]);
+      rangee([etq(1, 'Problèmes d’avalanche', V.avProblemes), etq(1, 'Terrain prévu', V.avTerrain)]); for (const n of J.neiges) rangee([etq(1, '', n.quand), etq(7, '', n.t)]);
+      rangee([etq(1, 'Ce qu’on a skié', V.skie, { min: 2 }), etq(1, 'Ce qu’on a évité, et pourquoi', V.evite, { min: 2 })]);
+    }
     y -= 6; titreSec('Autres informations et commentaires', 80);
     rangee([etq(1, '', V.commentaires, { min: J.notes.length ? 1 : 4 })]);
     for (const n of J.notes) rangee([etq(1, '', n.quand), etq(7, '', n.t)]);

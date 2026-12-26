@@ -19,6 +19,12 @@ export function versUtm(lat, lon) {
   const g = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
   return `${zone}${BANDES[Math.min(19, Math.max(0, Math.floor((lat + 80) / 8)))]} ${g(est)} E, ${g(nord)} N`;
 }
+/** Latitude et longitude en degrés et minutes décimales, le format des communications de sauvetage. */
+export function versLatLong([la, lo]) {
+  const f = (v, p, n) => { let d = Math.floor(Math.abs(v)), m = Math.round((Math.abs(v) - d) * 6e3) / 100; if (m >= 60) { d++; m = 0; } return `${d}° ${m.toFixed(2).padStart(5, '0').replace('.', ',')}' ${v < 0 ? n : p}`; };
+  return `${f(la, 'N', 'S')}, ${f(lo, 'E', 'O')}`;
+}
+export const estUtm = t => /^\s*\d{1,2}\s*[C-HJ-NP-X][\s,\d]/i.test(t);
 const valide = (la, lo) => (Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null);
 /** null si le texte ne donne pas une position complète (ex. « 574 032 », sans zone). */
 export function parseCoord(txt) {
