@@ -98,7 +98,7 @@ export function itineraire(segs, jour) {
       }
       if (calc > 1080) calc = null; // heures dans le désordre : on ne calcule pas
     }
-    const est = parseDuree(s.estime), ecrit = String(s.reel || '').trim();
+    const est = String(s.estime || '').trim() ? parseDuree(s.estime) : s.estimeAuto ?? null, ecrit = String(s.reel || '').trim();
     res.push({ calc, reel: ecrit ? parseDuree(ecrit) : calc, est, arr, depuis, eta: ref !== null && est !== null ? ref + est : null });
     ref = parseHeure(s.reparti) ?? (String(s.reparti || '').trim() ? null : arr);
   }
@@ -113,7 +113,7 @@ export function itineraire(segs, jour) {
     distance: somme(s => parseDist(s.distance), v('distance')),
     dplus: somme(s => parseDeniv(s.dplus), v('dplus')),
     dmoins: somme(s => parseDeniv(s.dmoins), v('dmoins')),
-    estime: somme(s => parseDuree(s.estime), v('estime')),
+    estime: somme((s, i) => res[i].est, v('estime')),
     reel: somme((s, i) => res[i].reel, s => v('reel')(s) && v('arrivee')(s)),
   };
 }
@@ -126,3 +126,31 @@ export function periode(heure, dateReleve, dateJour) {
   if (m >= 360) return m < 720 ? 'Matin' : m < 1080 ? 'Après-midi' : 'Soir';
   return dateReleve && dateReleve === dateJour ? 'Avant l’aube' : 'Nuit';
 }
+
+// ---- Temps estimé : règle du guide (vitesse selon le terrain, + 1 h par 330 m de montée, + 20 min par 330 m de descente)
+export const parseVitesse = t => { const m = String(t || '').trim().match(/^(\d{1,2}(?:[.,]\d+)?)\s*(?:km\/h)?$/i), n = m && parseFloat(m[1].replace(',', '.')); return n > 0 && n <= 15 ? n : null; };
+/** Vide : valeur par défaut. Texte pas clair : null, donc aucun calcul. */
+export const parseRythme = (t, defaut) => { const s = String(t || '').trim(), m = s.match(/^(\d{1,3})\s*(?:min)?$/i); return !s ? defaut : m ? +m[1] : null; };
+export const parsePourcent = t => { const s = String(t || '').trim(), m = s.match(/^\+?\s*(\d{1,2})\s*%?$/); return !s ? 0 : m ? +m[1] : null; };
+export function estimer({ distance, dplus = 0, dmoins = 0, vitesse, montee = 60, descente = 20, pct = 0 }) {
+  if ([distance, dplus, dmoins, vitesse, montee, descente, pct].some(x => x === null || x === undefined)) return null;
+  return Math.max(5, Math.round((distance / 1000 * (1 + pct / 100) / vitesse * 60 + dplus / 330 * montee + dmoins / 330 * descente) / 5) * 5);
+}
+/** Vitesse de base que les temps réels impliquent, une fois montée et descente retirées. */
+export function vitesseDeduite({ distance, dplus, dmoins, reel, montee, descente, pct }) {
+  if ([montee, descente, pct].includes(null)) return null;
+  const t = reel - dplus / 330 * montee - dmoins / 330 * descente; return distance > 0 && t > 0 ? distance / 1000 * (1 + pct / 100) / (t / 60) : null;
+}
+// ---- Tendances, selon les seuils du guide
+export const parseTemp = t => { const m = String(t || '').trim().replace(/[−–]/, '-').match(/^([+-]?\d{1,2}(?:[.,]\d+)?)\s*(?:°\s*C?)?$/i); return m ? parseFloat(m[1].replace(',', '.')) : null; };
+export function parsePression(t) {
+  const m = String(t || '').trim().match(/^(\d{2,4}(?:[.,]\d+)?)\s*(hpa|mbar|mb|kpa)?$/i); if (!m) return null;
+  const n = parseFloat(m[1].replace(',', '.')), h = /kpa/i.test(m[2] || '') || (!m[2] && n < 110) ? n * 10 : n; return h >= 500 && h <= 1090 ? h : null;
+}
+/** seuils : [stable sous x par 3 h, rapide au-dessus de y par 3 h] */
+export function tendance(avant, apres, minutes, [stable, rapide]) {
+  if (avant === null || apres === null || minutes < 30 || minutes > 720) return null;
+  const d = Math.round((apres - avant) / minutes * 180 * 100) / 100, a = Math.abs(d);
+  return a < stable ? '→' : a <= rapide ? (d > 0 ? '↗' : '↘') : d > 0 ? '↑' : '↓';
+}
+export const SEUILS = { temp: [1, 5], pression: [1, 6] };
