@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import * as C from './calc.js';
 import * as M from './symboles.js';
-import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant, montrer, choisir, heureInput } from './ui.js';
+import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant, montrer, choisirHeure } from './ui.js';
 import * as Sol from './soleil.js';
 const { lire, enfants, ecrireChamp } = S, main = document.querySelector('main'), $ = s => document.querySelector(s);
 const auj = () => C.iso(new Date()), stock = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -63,7 +63,7 @@ function effacer(r, quoi, apres) { S.supprimer(r); toast(`${quoi} : supprimé`, 
 function deplacer(j, s, d) { const l = segments(j), i = l.indexOf(s), o = l[i + d]; if (!o) return; l.splice(i, 1); l.splice(i + d, 0, s); l.forEach((x, n) => ecrireChamp(x, 'ordre', String(n + 1))); page(); }
 const prochain = j => segments(j).find(s => !lire(s, 'arrivee'));
 function pointAtteint(j) {
-  const t = maintenant(), changer = (r, k, quoi) => ['Changer', () => choisir('time', heureInput(t), x => { ecrireChamp(r, k, x); toast(`${quoi} à ${x}`); })];
+  const t = maintenant(), changer = (r, k, quoi) => ['Changer', () => choisirHeure(`${quoi} : corriger l’heure`, t, x => { ecrireChamp(r, k, x); toast(`${quoi} à ${x}`); })];
   if (!lire(j, 'depart')) { ecrireChamp(j, 'depart', t); return toast(`Départ à ${t}`, () => ecrireChamp(j, 'depart', ''), changer(j, 'depart', 'Départ')); }
   const s = prochain(j);
   if (s) { ecrireChamp(s, 'arrivee', t); return toast(`Arrivé à ${lire(s, 'nom') || 'ce point'} à ${t}`, () => ecrireChamp(s, 'arrivee', ''), changer(s, 'arrivee', 'Arrivé')); }

@@ -37,7 +37,7 @@ export function champ(r, k, label, o = {}) {
   zone.addEventListener('input', () => ecrire(zone.value));
   const bas = h('div', { class: 'calcul', hidden: true }), lu = h('span', { class: 'aide', hidden: true }), sym = h('span');
   const bloc = h('div', { class: `champ ${o.classe || ''}` }, h('label', { for: id }, label, ' ', sym), h('div', { class: 'saisie' }, zone,
-    o.heure && boutonChoix('time', ecrire, zone, label), o.date && boutonChoix('date', ecrire, zone, label), o.position && boutonPosition(ecrire, label)),
+    o.heure && boutonHeure(ecrire, zone, label), o.date && boutonDate(ecrire, zone, label), o.position && boutonPosition(ecrire, label)),
     o.heure && o.heure() && h('button', { class: 'maintenant', type: 'button', 'aria-label': `${label} : maintenant`, onclick: () => ecrire(maintenant()) }, 'Maintenant'), bas, lu, o.aide && h('span', { class: 'aide' }, o.aide));
   let cle = null;
   surMaj(() => {
@@ -62,20 +62,28 @@ function puce(r, k, v, t, s, mode, ecrire) {
   surMaj(() => b.setAttribute('aria-pressed', mode === 'ajout' ? parts().includes(v) : lire(r, k).trim() === v));
   return b;
 }
-/**
- * Ouvre le sélecteur du téléphone. Vide au départ si le champ est vide : sinon, choisir la date
- * ou l'heure déjà affichée ne déclenche aucun changement et rien ne s'inscrit.
- */
-export function choisir(type, valeur, suite, hote = document.body) {
-  document.querySelector('.selecteur')?.remove();
-  const d = h('input', { class: 'selecteur', type, tabindex: '-1', 'aria-hidden': 'true' }); d.value = valeur || '';
-  d.addEventListener('change', () => { if (!d.value) return; const x = d.value.split(type === 'date' ? '-' : ':'); suite(type === 'date' ? x.reverse().join('/') : fmtHeure(+x[0] * 60 + +x[1])); });
-  hote.append(d); try { d.showPicker(); } catch { d.focus(); d.click(); }
+/** Choix de l'heure dans l'app : grosses touches, sans dépendre du sélecteur du téléphone. */
+export function choisirHeure(titre, valeur, suite) {
+  const d0 = new Date(); let t = parseHeure(valeur) ?? d0.getHours() * 60 + d0.getMinutes();
+  const p2 = n => String(n).padStart(2, '0'), maj = [];
+  const touche = (txt, nom, actif, clic) => { const b = h('button', { type: 'button', class: 'puce', 'aria-label': nom, onclick: () => { clic(); maj.forEach(f => f()); } }, txt); if (actif) maj.push(() => b.setAttribute('aria-pressed', actif())); return b; };
+  const lu = h('output', { class: 'lu' }), ok = h('button', { type: 'button', class: 'btn fort', onclick: () => { const v = fmtHeure(t); dlg.close(); suite(v); } });
+  maj.push(() => { lu.textContent = fmtHeure(t); ok.textContent = `Inscrire ${fmtHeure(t)}`; });
+  const pas = n => () => { t = (t + n + 1440) % 1440; };
+  const dlg = h('dialog', { class: 'heure', 'aria-label': titre }, h('h2', {}, titre),
+    h('div', { class: 'pas' }, touche('- 1 min', 'Une minute de moins', null, pas(-1)), lu, touche('+ 1 min', 'Une minute de plus', null, pas(1))),
+    h('h3', {}, 'Heure'), h('div', { class: 'touches', role: 'group', 'aria-label': 'Heure' }, Array.from({ length: 24 }, (_, x) => touche(x, `${x} h`, () => Math.floor(t / 60) === x, () => { t = x * 60 + t % 60; }))),
+    h('h3', {}, 'Minutes'), h('div', { class: 'touches', role: 'group', 'aria-label': 'Minutes' }, Array.from({ length: 12 }, (_, x) => touche(p2(x * 5), `${x * 5} min`, () => t % 60 === x * 5, () => { t = Math.floor(t / 60) * 60 + x * 5; }))),
+    h('div', { class: 'fin' }, h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Annuler'), ok));
+  maj.forEach(f => f()); dlg.addEventListener('close', () => dlg.remove()); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg); dlg.showModal(); ok.focus({ preventScroll: true });
 }
-export const heureInput = t => { const m = parseHeure(t); return m === null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-function boutonChoix(type, ecrire, zone, label) {
-  const hote = h('span', { class: 'hote' }, h('button', { class: 'ico', type: 'button', title: type === 'date' ? 'Choisir la date' : 'Choisir l’heure', 'aria-label': `${label} : ${type === 'date' ? 'choisir la date' : 'choisir l’heure'}`,
-    onclick: () => choisir(type, type === 'date' ? parseDate(zone.value) : heureInput(zone.value), ecrire, hote) }, svg(type === 'date' ? calendrier : horloge))); return hote;
+const boutonHeure = (ecrire, zone, label) => h('button', { class: 'ico', type: 'button', title: 'Choisir l’heure', 'aria-label': `${label} : choisir l’heure`, onclick: () => choisirHeure(label, zone.value, ecrire) }, svg(horloge));
+/** Vide à l'ouverture si le champ est vide : choisir une date déjà affichée ne déclencherait aucun changement. */
+function boutonDate(ecrire, zone, label) {
+  const d = h('input', { class: 'selecteur', type: 'date', tabindex: '-1', 'aria-hidden': 'true' });
+  d.addEventListener('change', () => { if (d.value) ecrire(d.value.split('-').reverse().join('/')); });
+  return h('span', { class: 'hote' }, d, h('button', { class: 'ico', type: 'button', title: 'Choisir la date', 'aria-label': `${label} : choisir la date`, onclick: () => { d.value = parseDate(zone.value) || ''; try { d.showPicker(); } catch { d.focus(); d.click(); } } }, svg(calendrier)));
 }
 function boutonPosition(ecrire, label) {
   const b = h('button', { class: 'ico', type: 'button', title: 'Inscrire ma position', 'aria-label': `${label} : inscrire ma position`, onclick: () => {

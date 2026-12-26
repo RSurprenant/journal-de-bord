@@ -72,8 +72,14 @@ details.sec[open]>summary::after{transform:rotate(225deg)}
 .choix>summary{cursor:pointer;min-height:46px;display:inline-flex;align-items:center;font:600 16px Barlow,sans-serif;text-decoration:underline;text-underline-offset:3px;list-style:none}
 .choix .puces{padding:4px 0 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}.choix .puce{justify-content:flex-start}
 .hote{position:relative;display:flex}.selecteur{position:absolute!important;opacity:0;width:1px;height:1px;min-height:0!important;padding:0!important;border:0!important;pointer-events:none}
-body>.selecteur{position:fixed!important;bottom:160px;left:50%}.ico:disabled{opacity:.45}
+.ico:disabled{opacity:.45}
 .maintenant{justify-self:start;min-height:44px;padding:0 4px;background:none;border:0;font-weight:600;font-size:16px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+dialog.heure{width:min(100%,460px);max-width:none;max-height:100dvh;margin:auto auto 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border:0;border-radius:10px 10px 0 0;background:var(--page);color:var(--encre);overflow:auto}
+dialog.heure[open]{display:grid;gap:10px}dialog::backdrop{background:rgb(8 20 13/.6)}
+.pas{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}.lu{text-align:center;font:600 40px/1.1 "Barlow Condensed",sans-serif}
+.touches{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.touches .puce{min-width:0;padding:4px;font-size:20px;min-height:50px}
+.fin{display:grid;grid-template-columns:1fr 2fr;gap:9px;padding-top:4px}.fin .btn{min-height:60px}
+@media(min-width:700px){dialog.heure{margin:auto;border-radius:10px}}
 /* Segments */
 .seg{border-top:2px solid var(--encre);padding-top:12px;display:grid;gap:12px}
 .seg .grille{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
