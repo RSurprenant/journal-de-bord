@@ -1,6 +1,7 @@
 import { ecrireChamp, lire } from './store.js';
 import { svg } from './symboles.js';
-import { parseDate, fmtDate, fmtHeure, iso } from './calc.js';
+import { parseDate, parseHeure, fmtDate, fmtHeure } from './calc.js';
+import { versUtm } from './soleil.js';
 export function h(tag, props, ...enf) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -36,14 +37,14 @@ export function champ(r, k, label, o = {}) {
   zone.addEventListener('input', () => ecrire(zone.value));
   const bas = h('div', { class: 'calcul', hidden: true }), lu = h('span', { class: 'aide', hidden: true }), sym = h('span');
   const bloc = h('div', { class: `champ ${o.classe || ''}` }, h('label', { for: id }, label, ' ', sym), h('div', { class: 'saisie' }, zone,
-    o.heure && o.heure() && h('button', { class: 'ico', type: 'button', title: 'Inscrire l’heure actuelle', 'aria-label': `${label} : inscrire l’heure actuelle`, onclick: () => ecrire(maintenant()) }, svg(horloge)),
-    o.date && boutonDate(ecrire, zone, label)), bas, lu, o.aide && h('span', { class: 'aide' }, o.aide));
+    o.heure && boutonChoix('time', ecrire, zone, label), o.date && boutonChoix('date', ecrire, zone, label), o.position && boutonPosition(ecrire, label)),
+    o.heure && o.heure() && h('button', { class: 'maintenant', type: 'button', 'aria-label': `${label} : maintenant`, onclick: () => ecrire(maintenant()) }, 'Maintenant'), bas, lu, o.aide && h('span', { class: 'aide' }, o.aide));
   let cle = null;
   surMaj(() => {
     const v = lire(r, k), c = !v && o.calc ? o.calc() : null;
     if (zone.value !== v) zone.value = v;
     zone.placeholder = c || o.ex || ''; bloc.classList.toggle('calc', !!c);
-    if (cle !== c) { cle = c; bas.hidden = !c; bas.replaceChildren(...(c ? [o.source || 'Calculé', h('button', { type: 'button', 'aria-label': `Confirmer ${label} : ${c}`, onclick: () => ecrire(c) }, 'Confirmer')] : [])); }
+    const src = typeof o.source === 'function' ? o.source() : ''; if (cle !== `${c}|${src}`) { cle = `${c}|${src}`; bas.hidden = !c; bas.replaceChildren(...(c ? [(typeof o.source === 'function' ? o.source() : o.source) || 'Calculé', h('button', { type: 'button', 'aria-label': `Confirmer ${label} : ${c}`, onclick: () => ecrire(c) }, 'Confirmer')] : [])); }
     if (o.date) { const d = parseDate(v); lu.hidden = !v; lu.textContent = d ? fmtDate(d) : 'Date non reconnue, gardée telle quelle'; }
     if (o.symboles) sym.replaceChildren(...o.symboles(v).map(svg));
   });
@@ -61,15 +62,33 @@ function puce(r, k, v, t, s, mode, ecrire) {
   surMaj(() => b.setAttribute('aria-pressed', mode === 'ajout' ? parts().includes(v) : lire(r, k).trim() === v));
   return b;
 }
-function boutonDate(ecrire, zone, label) {
-  const d = h('input', { type: 'date', tabindex: '-1', 'aria-hidden': 'true', style: 'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' });
-  d.addEventListener('change', () => { if (d.value) { const [a, m, j] = d.value.split('-'); ecrire(`${j}/${m}/${a}`); } });
-  return h('span', { style: 'position:relative;display:flex' }, d, h('button', { class: 'ico', type: 'button', title: 'Ouvrir le calendrier', 'aria-label': `${label} : ouvrir le calendrier`, onclick: () => { d.value = parseDate(zone.value) || iso(new Date()); d.showPicker?.(); } }, svg(calendrier)));
+/**
+ * Ouvre le sélecteur du téléphone. Vide au départ si le champ est vide : sinon, choisir la date
+ * ou l'heure déjà affichée ne déclenche aucun changement et rien ne s'inscrit.
+ */
+export function choisir(type, valeur, suite, hote = document.body) {
+  document.querySelector('.selecteur')?.remove();
+  const d = h('input', { class: 'selecteur', type, tabindex: '-1', 'aria-hidden': 'true' }); d.value = valeur || '';
+  d.addEventListener('change', () => { if (!d.value) return; const x = d.value.split(type === 'date' ? '-' : ':'); suite(type === 'date' ? x.reverse().join('/') : fmtHeure(+x[0] * 60 + +x[1])); });
+  hote.append(d); try { d.showPicker(); } catch { d.focus(); d.click(); }
+}
+export const heureInput = t => { const m = parseHeure(t); return m === null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+function boutonChoix(type, ecrire, zone, label) {
+  const hote = h('span', { class: 'hote' }, h('button', { class: 'ico', type: 'button', title: type === 'date' ? 'Choisir la date' : 'Choisir l’heure', 'aria-label': `${label} : ${type === 'date' ? 'choisir la date' : 'choisir l’heure'}`,
+    onclick: () => choisir(type, type === 'date' ? parseDate(zone.value) : heureInput(zone.value), ecrire, hote) }, svg(type === 'date' ? calendrier : horloge))); return hote;
+}
+function boutonPosition(ecrire, label) {
+  const b = h('button', { class: 'ico', type: 'button', title: 'Inscrire ma position', 'aria-label': `${label} : inscrire ma position`, onclick: () => {
+    if (!navigator.geolocation) return toast('Cet appareil ne donne pas sa position.');
+    b.disabled = true; toast('Recherche de la position. À ciel ouvert, ça peut prendre une minute.');
+    navigator.geolocation.getCurrentPosition(p => { b.disabled = false; ecrire(versUtm(p.coords.latitude, p.coords.longitude)); toast(`Position inscrite, précise à environ ${Math.round(p.coords.accuracy)} m (WGS84).`); },
+      e => { b.disabled = false; toast(e.code === 1 ? 'Position refusée. Autorise-la pour ce site dans les réglages de Chrome.' : 'Position introuvable. Réessaie à ciel ouvert.'); }, { enableHighAccuracy: true, timeout: 90000, maximumAge: 0 });
+  } }, svg('<circle cx="12" cy="12" r="6"/><path d="M12 2.500v4M12 17.500v4M2.500 12h4M17.500 12h4"/>')); return b;
 }
 let minuterie;
-export function toast(txt, annuler) {
+export function toast(txt, annuler, autre) {
   document.querySelector('.toast')?.remove(); clearTimeout(minuterie);
-  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, txt), h('button', { onclick: () => { t.remove(); annuler?.(); } }, annuler ? 'Annuler' : 'Fermer'));
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, txt), autre && h('button', { onclick: () => { t.remove(); autre[1](); } }, autre[0]), h('button', { onclick: () => { t.remove(); annuler?.(); } }, annuler ? 'Annuler' : 'Fermer'));
   document.body.append(t); minuterie = setTimeout(() => t.remove(), annuler ? 10000 : 6000);
 }
 const ouverts = JSON.parse(sessionStorage.getItem('ouverts') || '{}');
