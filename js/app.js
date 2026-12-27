@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import * as C from './calc.js';
 import * as M from './symboles.js';
-import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant, montrer, choisirHeure } from './ui.js';
+import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant, montrer, choisirHeure, repli, plier } from './ui.js';
 import * as Sol from './soleil.js';
 import { declinaison } from './magnetisme.js';
 import * as Sync from './sync.js';
@@ -142,30 +142,30 @@ function sectionSync() {
 }
 
 // ---------- Pages
-const NOUVEAU = '1.7.2';
+const NOUVEAU = '1.8.0';
 /** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
 const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
   h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
 function accueil() {
   const l = S.sorties().sort((a, b) => (dateJour(joursDe(b)[0] || {f:{}, parent: b.id}) || '').localeCompare(dateJour(joursDe(a)[0] || {f:{}, parent: a.id}) || '')), j = jourActuel();
-  return [h('div', { class: 'rang' }, h('h1', {}, 'Sorties'), h('button', { class: 'btn fort', style: 'margin-left:auto', onclick: nouvelleSortie }, 'Nouvelle sortie')),
-    j && h('a', { class: 'btn', href: `#/jour/${j.id}` }, `Ouvrir la journée en cours : ${nomSortie(sortieDe(j))}`),
+  return [h('div', { class: 'rang' }, h('h1', {}, 'Sorties'), h('button', { class: j ? 'btn' : 'btn fort', style: 'margin-left:auto', onclick: nouvelleSortie }, 'Nouvelle sortie')),
+    j && h('a', { class: 'btn fort encours', href: `#/jour/${j.id}` }, 'Ouvrir la journée en cours', h('small', {}, nomSortie(sortieDe(j)))),
     avisIncomplet(), l.length ? h('ul', { class: 'liste' }, l.map(s => h('li', {}, h('a', { class: 'ligne', href: `#/sortie/${s.id}` }, h('h3', {}, nomSortie(s)), h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'activite')].filter(Boolean).join(', '))))))
       : (S.estComplet() || S.estIgnoree()) && h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
-    installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), h('div', {}, blocSauvegarde(), vivant(ligneSync))];
+    installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), h('div', {}, l.length > 0 && blocSauvegarde(), vivant(ligneSync))];
 }
 function pageSortie(s) {
-  const l = joursDe(s);
-  return [h('h1', {}, vivant(() => S.recs.has(s.id) || !S.vide(s) ? nomSortie(s) : 'Nouvelle sortie')),
+  const l = joursDe(s), infos =
     h('div', { class: 'grille' }, champ(s, 'nom', 'Nom de la sortie', { ex: 'Traversée des monts Groulx' }), champ(s, 'lieu', 'Lieu', { ex: 'Monts Groulx' }),
       champ(s, 'activite', 'Activité', { ex: 'Randonnée' }), champ(s, 'responsable', 'Responsable de sortie'),
       champ(s, 'secteur', 'Coordonnées du secteur', { position: true, ex: '19U 554 800 E, 5 702 200 N', aide: 'Facultatif. Sert à calculer le lever et le coucher du soleil.' }),
       champ(s, 'debut', 'Début', { date: true, ex: 'JJ MM AAAA' }), champ(s, 'fin', 'Fin', { date: true, ex: 'JJ MM AAAA' }),
-      champ(s, 'groupe', 'Groupe', { long: true, classe: 'large', aide: 'Initiales ou prénoms seulement, notes de santé courtes. Garde les fiches médicales ailleurs.' })),
-    l.length ? [h('h2', {}, 'Jours'), h('ul', { class: 'liste' }, l.map((j, i) => h('li', {}, h('a', { class: 'ligne', href: `#/jour/${j.id}` }, h('h3', {}, `Jour ${i + 1}`),
+      champ(s, 'groupe', 'Groupe', { long: true, classe: 'large', aide: 'Initiales ou prénoms seulement, notes de santé courtes. Garde les fiches médicales ailleurs.' }));
+  return [h('h1', {}, vivant(() => S.recs.has(s.id) || !S.vide(s) ? nomSortie(s) : 'Nouvelle sortie')), !l.length && infos,
+    l.length ? [vivant(() => h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'lieu'), lire(s, 'activite')].filter(Boolean).join(', '))), h('h2', {}, 'Jours'), h('ul', { class: 'liste' }, l.map((j, i) => h('li', {}, h('a', { class: 'ligne', href: `#/jour/${j.id}` }, h('h3', {}, `Jour ${i + 1}`),
       vivant(() => h('p', { class: 'doux' }, [dateJour(j) ? C.fmtDate(dateJour(j)) : lire(j, 'date') || 'Date à préciser', [departDe(j, 'nom'), arrivee(j, 'nom')].filter(Boolean).join(' vers ')].filter(Boolean).join(', '))))))),
     h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => { ajouterJour(s); page(); } }, 'Ajouter un jour'),
-      l.length > 1 && h('button', { class: 'btn lien', onclick: () => effacer(l.at(-1), `Jour ${l.length}`) }, `Supprimer le jour ${l.length}`)), h('div', {}, h('button', { class: 'btn', onclick: () => pdf(joursDe(s), nomSortie(s)) }, l.length > 1 ? `PDF de la sortie (${l.length} jours)` : 'PDF de la sortie')), blocSauvegarde()]
+      l.length > 1 && h('button', { class: 'btn lien', onclick: () => effacer(l.at(-1), `Jour ${l.length}`) }, `Supprimer le jour ${l.length}`)), section(`${s.id}-infos`, 'Renseignements de la sortie', false, infos), h('div', {}, h('button', { class: 'btn', onclick: () => pdf(joursDe(s), nomSortie(s)) }, l.length > 1 ? `PDF de la sortie (${l.length} jours)` : 'PDF de la sortie')), blocSauvegarde()]
       : h('div', {}, h('button', { class: 'btn fort', onclick: () => creerJours(s) }, vivant(() => { const a = C.parseDate(lire(s, 'debut')), b = C.parseDate(lire(s, 'fin')), n = a && b ? C.ecartJours(a, b) + 1 : 1; return n > 1 && n <= 60 ? `Créer les ${n} jours` : 'Créer la journée'; }))),
     S.recs.has(s.id) && h('div', {}, h('button', { class: 'btn lien', onclick: () => { if (confirm(`Supprimer « ${nomSortie(s)} » et ses ${l.length} jour(s) ? Elle restera dans la corbeille, dans les réglages.`)) effacer(s, nomSortie(s), '#/'); } }, 'Supprimer la sortie'))];
 }
@@ -237,15 +237,17 @@ function pdf(js, nom) {
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 
+const versJour = (x, nom, d) => (x ? h('a', { class: 'ico', href: `#/jour/${x.id}`, 'aria-label': nom, title: nom }, M.svg(`<path d="${d}"/>`)) : h('span', { class: 'ico vide', 'aria-hidden': 'true' }));
 function pageJour(j) {
   const s = sortieDe(j), l = joursDe(s), i = l.indexOf(j), direct = enDirect(j), heure = { heure: () => direct }, H = new Date().getHours();
+  // Ce qui est déjà noté décide des sections ouvertes ; l'heure ne sert que d'appoint
+  const parti = !!lire(j, 'depart') || segments(j).some(x => lire(x, 'arrivee')), rentre = !!lire(j, 'arrivee') || (parti && segments(j).length > 0 && !prochain(j)), avantDepart = direct && !parti;
   const futur = (dateJour(j) || '') > auj(), du = k => ({ calc: () => lire(s, k), source: 'Repris de la sortie' }), hier = k => ({ calc: () => repris(k)(j), source: 'Repris du jour précédent' });
   const veille = k => ({ calc: () => depuisVeille(j, k), source: 'Repris de l’arrivée de la veille' }), dernier = k => ({ calc: () => (lire(segments(j).at(-1), k) || null), source: 'Repris du dernier point' });
   const tot = () => calculs(j), au = autos(j);
   const soleilChamp = (k, t) => champ(j, `soleil${t}`, `${t} du soleil`, { heure: () => false, calc: () => soleilJour(j)?.[k] || null, source: () => `Calculé pour ${soleilJour(j)?.nom}` });
   return [
-    h('div', { class: 'haut' }, h('div', { class: 'rang' }, h('h1', {}, `Jour ${i + 1} de ${l.length}`), h('span', { style: 'margin-left:auto', class: 'rang' },
-      l[i - 1] && h('a', { class: 'btn petit', href: `#/jour/${l[i - 1].id}` }, 'Jour précédent'), l[i + 1] && h('a', { class: 'btn petit', href: `#/jour/${l[i + 1].id}` }, 'Jour suivant'))),
+    h('div', { class: 'haut' }, h('div', { class: 'rang' }, h('h1', {}, `Jour ${i + 1} de ${l.length}`), l.length > 1 && h('span', { style: 'margin-left:auto', class: 'rang' }, versJour(l[i - 1], 'Jour précédent', 'M14.500 6l-6 6 6 6'), versJour(l[i + 1], 'Jour suivant', 'M9.500 6l6 6-6 6'))),
       vivant(() => h('p', { class: 'doux' }, [dateJour(j) ? C.fmtDate(dateJour(j)) : lire(j, 'date') || 'Date à préciser', enTete(j, 'lieu'), enTete(j, 'activite')].filter(Boolean).join(', '))),
       vivant(() => { const x = soleilJour(j), a = lire(j, 'soleilLever') || x?.lever, b = lire(j, 'soleilCoucher') || x?.coucher; return (a || b) && h('p', { class: 'doux' }, [a && `Lever du soleil ${a}`, b && `coucher ${b}`].filter(Boolean).join(', ')); })),
     h('div', { class: 'gauche' }, vivant(() => demiTour(j)), vivant(() => limites(j)), vivant(() => blocMarees(j)), vivant(() => panneau(j, direct)), h('h2', {}, 'Déroulement'), vivant(() => fil(j)), h('button', { class: 'btn', style: 'justify-self:start', onclick: () => pdf([j], `${nomSortie(s)} jour ${i + 1}${dateJour(j) ? ` ${dateJour(j)}` : ''}`) }, 'PDF de la journée'), blocSauvegarde()),
@@ -256,14 +258,14 @@ function pageJour(j) {
         champ(j, 'cartes', 'Références des cartes', { ex: '1:50 000, 22N/08', ...hier('cartes') }), champ(j, 'declinaison', 'Déclinaison magnétique', { ex: '19° Ouest', calc: () => au.declinaison(), source: () => (repris('declinaison')(j) ? 'Repris du jour précédent' : `Calculé pour ${declinaisonJour(j)?.nom}`) }),
         champ(j, 'geodesie', 'Système géodésique', { ex: 'NAD83 / WGS84', ...hier('geodesie') }), champ(j, 'guides', 'Guides de référence', hier('guides')), champ(j, 'azimutSecours', 'Azimut de secours', { ex: '270°, vers la route 389' }),
         champ(j, 'planif', 'Risques et obstacles anticipés', { long: true, classe: 'large' }))),
-      section(`${j.id}-iti`, 'Itinéraire', futur || !segments(j).length, h('div', { class: 'grille' }, champ(j, 'dep_nom', 'Point de départ', veille('nom')), champ(j, 'dep_coord', 'Coordonnées', { position: true, nad: () => /nad\s*-?\s*27/i.test(reglage(j, 'geodesie')), ...veille('coord') }), champ(j, 'dep_alt', 'Altitude de départ (m)', veille('alt')), champ(j, 'dep_terrain', 'Terrain et risques au départ')),
+      section(`${j.id}-iti`, 'Itinéraire', futur || (!segments(j).length && !(direct && parti)), h('div', { class: 'grille' }, champ(j, 'dep_nom', 'Point de départ', veille('nom')), champ(j, 'dep_coord', 'Coordonnées', { position: true, nad: () => /nad\s*-?\s*27/i.test(reglage(j, 'geodesie')), ...veille('coord') }), champ(j, 'dep_alt', 'Altitude de départ (m)', veille('alt')), champ(j, 'dep_terrain', 'Terrain et risques au départ')),
         h('details', { class: 'choix' }, h('summary', {}, 'Réglages du temps estimé'), h('div', { class: 'grille' },
           estEau(j) && champ(j, 'vitessePortage', 'Vitesse en portage (km/h)', { ...hier('vitessePortage'), puces: [['2,5', 'bon sentier'], ['1,5', 'sentier difficile']] }),
           champ(j, 'vitesseBase', estEau(j) ? 'Vitesse sur l’eau (km/h)' : 'Vitesse de base (km/h)', { ...hier('vitesseBase'), classe: 'large', aide: 'Sans elle, aucun temps n’est estimé.', puces: estEau(j) ? [['3,5', 'canot chargé, lac'], ['4,5', 'kayak de mer chargé']] : [['4,5', 'sentier plat, charge légère'], ['2,5', 'sentier, sac d’expédition'], ['2', 'hors sentier dégagé'], ['1', 'terrain dense, à la boussole']] }),
           champ(j, 'rythmeMontee', 'Minutes par 330 m de montée', { ex: '60', ...hier('rythmeMontee') }), champ(j, 'rythmeDescente', 'Minutes par 330 m de descente', { ex: '20', ...hier('rythmeDescente'), aide: 'En ski, la descente n’ajoute souvent rien : mets 0.' }),
           champ(j, 'majoration', 'Correction des distances', { ex: '0 %', ...hier('majoration'), puces: [['+20 %', 'mesurées sur une carte']], aide: 'Seulement pour le temps. Rien à ajouter si la distance vient d’un tracé GPX.' }))),
         segments(j).map((x, n, t) => segment(j, x, n, t.length, heure)),
-        h('div', {}, h('button', { class: 'btn', onclick: () => { const x = ajouterSegment(j); page(); const e = document.getElementById(x.id); e.scrollIntoView({ block: 'center' }); e.querySelector('input').focus(); } }, 'Ajouter un segment'), ' ', boutonTrace(j)),
+        h('div', {}, h('button', { class: 'btn', onclick: () => { segments(j).forEach(y => plier(y.id, false)); const x = ajouterSegment(j); plier(x.id, true); plier(`${j.id}-iti`, true); page(); const e = document.getElementById(x.id); e.scrollIntoView({ block: 'center' }); e.querySelector('input').focus(); } }, 'Ajouter un segment'), ' ', boutonTrace(j)),
         vivant(() => { const c = tot(), f = (t, o, g) => (o.n || o.flou) ? h('span', {}, h('span', {}, `${t} `), g(o.t), o.flou ? ` (${o.flou} valeur${o.flou > 1 ? 's' : ''} non comptée${o.flou > 1 ? 's' : ''}, nombre pas clair)` : '') : null;
           const x = [f('Distance', c.distance, C.fmtKm), f('Montée', c.dplus, n => `+${C.fmtNum(n)} m`), f('Descente', c.dmoins, n => `-${C.fmtNum(n)} m`), f('Temps estimé', c.estime, C.fmtDuree), f('Temps réel', c.reel, C.fmtDuree)].filter(Boolean); return x.length ? h('div', { class: 'totaux' }, x) : null; }),
         vivant(() => { const c = tot(), n = segments(j).length, x = n && !estEau(j) && c.reel.n === n && c.distance.n === n && !c.dplus.flou && !c.dmoins.flou ? C.vitesseDeduite({ distance: c.distance.t, dplus: c.dplus.t, dmoins: c.dmoins.t, reel: c.reel.t, ...rythmes(j) }) : null;
@@ -271,13 +273,13 @@ function pageJour(j) {
         h('div', { class: 'grille' }, champ(j, 'distance', 'Distance parcourue (km)', { calc: () => au.distance(), source: 'Somme des segments' }),
           champ(j, 'vitesse', 'Vitesse moyenne de déplacement (km/h)', { calc: () => au.vitesse()}),
           champ(j, 'vitesseGlobale', 'Vitesse globale, arrêts compris (km/h)', { calc: () => au.vitesseGlobale()}))),
-      section(`${j.id}-matin`, 'Matin et départ', direct && H < 11, h('div', { class: 'grille' }, champ(j, 'lever', 'Heure du lever', heure), champ(j, 'depart', 'Heure du départ', heure), lieu(j, 'dep', { nom: veille('nom'), coord: veille('coord'), alt: veille('alt'), eau: veille('eau'), site: veille('site'), zone: veille('zone') }))),
+      section(`${j.id}-matin`, 'Matin et départ', avantDepart && H < 14, h('div', { class: 'grille' }, champ(j, 'lever', 'Heure du lever', heure), champ(j, 'depart', 'Heure du départ', heure), lieu(j, 'dep', { nom: veille('nom'), coord: veille('coord'), alt: veille('alt'), eau: veille('eau'), site: veille('site'), zone: veille('zone') }))),
       section(`${j.id}-prev`, 'Prévisions et soleil', false, h('div', { class: 'grille' }, champ(j, 'bulletin', 'Bulletin météo', { long: true, ex: 'AM, PM, soir, nuit' }), champ(j, 'interpretation', 'Mon interprétation sur le terrain', { long: true }), soleilChamp('lever', 'Lever'), soleilChamp('coucher', 'Coucher'), vivant(() => !soleilJour(j) && h('p', { class: 'doux large' }, !dateJour(j) ? 'Le soleil se calcule dès que la date de la journée est claire.' : 'Pour calculer le soleil, écris des coordonnées complètes (avec la zone, comme 19U) ou utilise ta position dans la page de la sortie.')))),
-      section(`${j.id}-diner`, 'Dîner', direct && H >= 11 && H < 14, h('div', { class: 'grille' }, champ(j, 'dinerDebut', 'Début', heure), champ(j, 'dinerFin', 'Fin', heure), lieu(j, 'din'))),
-      vivantSections(j, direct || futur, heure),
-      voirNeige(j) && sectionNeige(j, direct || futur, heure),
+      section(`${j.id}-diner`, 'Dîner', direct && parti && !rentre && !lire(j, 'dinerFin') && H >= 11 && H < 14, h('div', { class: 'grille' }, champ(j, 'dinerDebut', 'Début', heure), champ(j, 'dinerFin', 'Fin', heure), lieu(j, 'din'))),
+      vivantSections(j, avantDepart || futur, heure),
+      voirNeige(j) && sectionNeige(j, avantDepart || futur, heure),
       voirRando(j) && section(`${j.id}-rando`, 'Randonnée', false, h('div', { class: 'grille' }, champ(j, 'sentiers', 'Nom et numéro des sentiers'), champ(j, 'pente', 'Degré de pente'), champ(j, 'etatSentier', 'État du sentier', { long: true, ex: 'Sec, boueux, enneigé, glacé, arbres tombés' }), champ(j, 'autres', 'Autres données', { long: true })), boutonRetirer(j, 'rando', 'Randonnée', () => pleinDe.rando(j))),
-      section(`${j.id}-camp`, 'Camp et arrivée', direct && H >= 14, h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => au.arriveeEstimee()}), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => au.arrivee(), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
+      section(`${j.id}-camp`, 'Camp et arrivée', direct && (rentre || H >= 16), h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => au.arriveeEstimee()}), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => au.arrivee(), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
       section(`${j.id}-bilan`, 'Bilan de la journée', false, champ(j, 'retro', 'Risques et obstacles rencontrés, observations', { long: true }), champ(j, 'commentaires', 'Autres informations et commentaires', { long: true, ex: 'Rapport d’accident n°, équipement à réparer, suivi d’une demande' })),
       autresSections(j))];
 }
@@ -335,9 +337,11 @@ function arriveeEstimee(j) {
   if (d === null || !n || c.estime.n < n) return null; return C.fmtHeure(d + c.estime.t + (a !== null && b !== null && b > a ? b - a : 0));
 }
 function segment(j, s, n, total, heure) {
-  return h('div', { class: 'seg', id: s.id }, h('div', { class: 'rang' }, h('h3', {}, `Segment ${n + 1}`), h('span', { class: 'rang', style: 'margin-left:auto' },
+  const den = (k, x) => lire(s, k).trim() && `${x}${unite(lire(s, k).replace(/^\s*[+\-−–]\s*/, ''), 'm')}`;
+  const resume = () => [`${n + 1}. ${lire(s, 'nom') || 'Point sans nom'}`, insecable([lire(s, 'distance') && unite(lire(s, 'distance'), 'm'), den('dplus', '+'), den('dmoins', '-'), estimeTxt(j, s), lire(s, 'arrivee') && `arrivé à ${lire(s, 'arrivee')}`].filter(Boolean).join(', ') || 'À remplir')];
+  return repli(s.id, 'seg', resume, h('div', { class: 'rang' },
     n > 0 && h('button', { class: 'btn petit', onclick: () => deplacer(j, s, -1) }, 'Monter'), n < total - 1 && h('button', { class: 'btn petit', onclick: () => deplacer(j, s, 1) }, 'Descendre'),
-    h('button', { class: 'btn petit lien', onclick: () => effacer(s, `Segment ${n + 1}`) }, 'Supprimer'))),
+    h('button', { class: 'btn petit lien', onclick: () => effacer(s, `Segment ${n + 1}`) }, 'Supprimer')),
   h('div', { class: 'grille' }, champ(s, 'nom', 'Jusqu’à', { classe: 'large', ex: 'Lac, intersection, sommet' }), champ(s, 'coord', 'Coordonnées UTM', { ex: '574 032', position: true, nad: () => /nad\s*-?\s*27/i.test(reglage(j, 'geodesie')) }), champ(s, 'azimut', 'Azimut magnétique'), champ(s, 'distance', 'Distance (m)', { ex: '4500 ou 4,5 km' }),
     champ(s, 'dplus', 'Dénivelé + (m)'), champ(s, 'dmoins', 'Dénivelé - (m)'), estEau(j) && champ(s, 'mode', 'Type de segment', { ex: 'Eau', puces: [['Eau'], ['Portage']] }), estEau(j) && champ(s, 'courant', 'Courant (km/h)', { ex: '+2 aide, -2 ralentit' }), estEau(j) && champ(s, 'trajets', 'Portage : nombre de trajets', { ex: '1', puces: [['1', 'tout d’un coup'], ['3', 'deux charges']] }),
     champ(s, 'vitesse', estEau(j) ? 'Vitesse (km/h)' : 'Vitesse de base (km/h)', { calc: () => reglage(j, estPortage(s) ? 'vitessePortage' : 'vitesseBase'), source: 'Repris de la journée' }), champ(s, 'estime', 'Temps estimé', { ex: '2 h 15', calc: () => { const x = estimeAuto(j, s); return x === null ? null : C.fmtDuree(x); }, source: 'Calculé, sans les pauses' }), champ(s, 'terrain', 'Terrain et sources de risque', { classe: 'large', ex: 'Sentier en forêt, boueux, montée modérée' }),
@@ -349,7 +353,8 @@ function demiTour(j) {
 }
 function panneau(j, direct) {
   const l = segments(j), s = prochain(j), i = l.indexOf(s), fait = s ? l[i - 1] : l.at(-1);
-  if (!s) return h('div', { class: 'prochain' }, h('h2', {}, l.length ? 'Itinéraire terminé' : 'Aucun point prévu'), h('p', {}, l.length ? `Dernier point : ${lire(l.at(-1), 'nom') || 'sans nom'}` : direct ? 'Ajoute un segment dans Itinéraire, ou note tes points en chemin avec le bouton du bas.' : 'Ajoute un segment dans Itinéraire.'));
+  if (!l.length) return h('div', { class: 'rang sanspoint' }, h('p', { class: 'doux' }, 'Aucun point prévu.'), h('button', { class: 'btn petit', onclick: () => montrer(`${j.id}-iti`) }, 'Préparer l’itinéraire'));
+  if (!s) return h('div', { class: 'prochain' }, h('h2', {}, 'Itinéraire terminé'), h('p', {}, `Dernier point : ${lire(l.at(-1), 'nom') || 'sans nom'}`));
   const c = calculs(j).segs[i], u = (k, un) => (/^\d+$/.test(lire(s, k).trim()) ? `${lire(s, k).trim()} ${un}` : lire(s, k));
   const d = (t, v) => v && h('div', {}, h('dt', {}, t), h('dd', {}, v));
   return h('div', { class: 'prochain' }, h('p', {}, `Prochain point, ${i + 1} de ${l.length}`), h('h2', {}, lire(s, 'nom') || 'Point sans nom'),
@@ -357,13 +362,15 @@ function panneau(j, direct) {
     lire(s, 'terrain') && h('p', {}, lire(s, 'terrain')),
     direct && fait && lire(fait, 'arrivee') && !lire(fait, 'reparti') && h('button', { class: 'btn', onclick: () => { const t = maintenant(); ecrireChamp(fait, 'reparti', t); toast(`Reparti à ${t}`, () => ecrireChamp(fait, 'reparti', '')); } }, `Repartir de ${lire(fait, 'nom') || 'ce point'}`));
 }
-const unite = (v, u) => (/^[+\-−]?\d+([.,]\d+)?$/.test(v.trim()) ? `${v.trim()} ${u}` : v);
+const unite = (v, u) => (/^[+\-−]?\d+([.,]\d+)?$/.test(v.trim()) ? `${v.trim()}${u === '°' ? '' : ' '}${u}` : v);
+/** À l'écran, une unité ne se sépare pas de son nombre. */
+const insecable = t => (typeof t === 'string' ? t.replace(/(\d) (?=(°C|km|m|cm|hPa|kPa|nd|h|min)(?![\p{L}]))/gu, '$1\u00a0').replace(/(\dh?\u00a0h) (?=\d)/g, '$1\u00a0') : t);
 /** ecrit : seulement ce qui a été saisi, sans les tendances calculées (pour le PDF). */
 function texteMeteo(r, ecrit) {
   const p = lire(r, 'pression'), tend = (x, k) => lire(x, k) || (!ecrit && tendancesAuto(x)[k]?.t) || '';
   return [joindre(lire(r, 'temp') && unite(lire(r, 'temp'), '°C'), tend(r, 'tempTend')), lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip'), joindre(lire(r, 'vent') && `vent ${unite(lire(r, 'vent'), 'km/h')}`, lire(r, 'ventDir')), joindre(pressionTxt(p), tend(r, 'pressionTend')), lire(r, 'texte')].filter(Boolean).join(', ') || 'Relevé vide';
 }
-const resumeMeteo = r => [M.trouver([lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip')].join(' ; ')).map(M.svg), ' ', texteMeteo(r)];
+const resumeMeteo = r => [M.trouver([lire(r, 'ciel'), lire(r, 'nuages'), lire(r, 'precip')].join(' ; ')).map(M.svg), ' ', insecable(texteMeteo(r))];
 function fil(j) {
   const it = [], dj = dateJour(j), cle = (t, d) => { const m = C.parseHeure(t); return m === null ? 1e6 : m + (dj && d && d > dj ? 1440 : 0); };
   const ev = (t, titre, sous, vers, cl) => t && it.push({ k: cle(t), t, titre, sous, vers, cl });
@@ -372,23 +379,27 @@ function fil(j) {
   segments(j).forEach((s, i) => ev(lire(s, 'arrivee'), lire(s, 'nom') || `Point ${i + 1}`, [(lire(s, 'reel') || (c.segs[i].calc !== null && C.fmtDuree(c.segs[i].calc))) && `Temps réel ${lire(s, 'reel') || C.fmtDuree(c.segs[i].calc)}`, estimeTxt(j, s) && `estimé ${estimeTxt(j, s)}`, lire(s, 'reparti') && `reparti à ${lire(s, 'reparti')}`].filter(Boolean).join(', '), s.id, 'point'));
   ev(lire(j, 'dinerDebut'), 'Dîner', [lire(j, 'din_nom'), lire(j, 'dinerFin') && `jusqu’à ${lire(j, 'dinerFin')}`].filter(Boolean).join(', '), `${j.id}-diner`); ev(lire(j, 'arrivee'), 'Arrivée', arrivee(j, 'nom'), `${j.id}-camp`, 'point');
   for (const r of enfants(j.id, 'meteo')) { const d = dateDe(r, j), m = C.parseHeure(lire(r, 'heure')); it.push({ k: cle(lire(r, 'heure'), d), t: lire(r, 'heure'), titre: resumeMeteo(r), sous: `Météo, ${C.periode(lire(r, 'heure'), d, dj).toLowerCase()}${d && d !== dj ? `, ${C.fmtDate(d, true)}` : ''}`, href: `#/meteo/${r.id}` }); }
-  for (const r of [...enfants(j.id, 'neige'), ...enfants(j.id, 'essai')]) it.push({ k: cle(lire(r, 'heure'), dateDe(r, j)), t: lire(r, 'heure'), titre: texteNeige(r), href: `#/${r.type}/${r.id}` });
-  for (const r of ['mer', 'rapide', 'portage'].flatMap(t => enfants(j.id, t))) it.push({ k: cle(lire(r, 'heure'), dateDe(r, j)), t: lire(r, 'heure'), titre: texteEau(r), href: `#/${r.type}/${r.id}` });
+  for (const r of [...enfants(j.id, 'neige'), ...enfants(j.id, 'essai')]) it.push({ k: cle(lire(r, 'heure'), dateDe(r, j)), t: lire(r, 'heure'), titre: insecable(texteNeige(r)), href: `#/${r.type}/${r.id}` });
+  for (const r of ['mer', 'rapide', 'portage'].flatMap(t => enfants(j.id, t))) it.push({ k: cle(lire(r, 'heure'), dateDe(r, j)), t: lire(r, 'heure'), titre: insecable(texteEau(r)), href: `#/${r.type}/${r.id}` });
   for (const r of enfants(j.id, 'note')) it.push({ k: cle(lire(r, 'heure'), dateDe(r, j)), t: lire(r, 'heure'), titre: lire(r, 'texte') || 'Note vide', href: `#/note/${r.id}` });
   if (!it.length) return h('p', { class: 'doux' }, 'Rien de noté encore. Les notes, relevés et points atteints s’affichent ici, dans l’ordre.');
   return h('ol', { class: 'fil' }, it.sort((a, b) => a.k - b.k).map(x => h('li', { class: x.cl }, h('time', {}, C.parseHeure(x.t) !== null ? C.fmtHeure(C.parseHeure(x.t)) : ''), h('a', { class: 'corps', href: x.href || location.hash, onclick: x.href ? null : e => { e.preventDefault(); montrer(x.vers); } }, x.titre, (x.sous || (x.t && C.parseHeure(x.t) === null)) && h('small', {}, [C.parseHeure(x.t) === null && x.t, x.sous].filter(Boolean).join(', '))))));
 }
-const finFiche = (r, quoi) => h('div', { class: 'rang' }, h('a', { class: 'btn fort', href: `#/jour/${r.parent}` }, 'Terminé'), h('button', { class: 'btn lien', onclick: () => (S.recs.has(r.id) ? effacer(r, quoi, `#/jour/${r.parent}`) : aller(`#/jour/${r.parent}`)) }, 'Supprimer'));
+const finFiche = (r, quoi) => h('div', { class: 'pied' }, h('button', { class: 'btn lien', onclick: () => (S.recs.has(r.id) ? effacer(r, quoi, `#/jour/${r.parent}`) : aller(`#/jour/${r.parent}`)) }, 'Supprimer'), h('a', { class: 'btn fort', href: `#/jour/${r.parent}` }, 'Terminé'));
 function pageMeteo(r) {
   const j = S.recs.get(r.parent), t = M.TENDANCES, sym = { symboles: M.trouver }, direct = { heure: () => enDirect(j) };
   const auto = k => ({ calc: () => tendancesAuto(r)[k]?.t, source: () => `Calculé depuis le relevé de ${tendancesAuto(r)[k]?.depuis}` });
+  // Replié, le bloc montre quand même ce qu'il contient
+  const tend = (k, nom) => { const x = lire(r, k) || tendancesAuto(r)[k]?.t; return x && `${nom} ${x}`; };
+  const suite = () => ['Nuages, précipitations et tendances', insecable([lire(r, 'nuages'), lire(r, 'precip'), tend('tempTend', 'température'), tend('pressionTend', 'pression'), lire(r, 'texte')].filter(Boolean).join(', ')) || 'Facultatif'];
   return [h('h1', {}, 'Relevé météo'), h('p', { class: 'doux' }, vivant(() => { const d = dateDe(r, j); return `${C.periode(lire(r, 'heure'), d, dateJour(j))}${d ? `, ${C.fmtDate(d)}` : ''}`; }), h('br'), 'Écris ce que tu veux. Les boutons sont des raccourcis. ', h('a', { href: '#/symboles' }, 'Fiche des symboles')),
-    h('div', { class: 'grille' }, champ(r, 'heure', 'Heure', direct), champ(r, 'temp', 'Température (°C)'), champ(r, 'tempTend', 'Tendance de la température', { puces: t, ...auto('tempTend') }),
-      champ(r, 'ciel', 'Nébulosité', { ...sym, classe: 'large', puces: M.CIEL }), champ(r, 'nuages', 'Nuages', { ...sym, classe: 'large', mode: 'ajout', puces: { 'Types de nuages': M.NUAGES.map(([a, b]) => [a, '', b]) } }),
+    h('div', { class: 'grille' }, champ(r, 'heure', 'Heure', direct), champ(r, 'temp', 'Température (°C)'), champ(r, 'ciel', 'Nébulosité', { ...sym, classe: 'large', puces: M.CIEL, disposition: 'ciel' }),
+      champ(r, 'vent', 'Force du vent (km/h)', { puces: { 'Échelle de Beaufort': M.BEAUFORT.map(([b, k, d]) => [`Beaufort ${b} (${k} km/h)`, d]) } }), champ(r, 'ventDir', 'Le vent vient de', { puces: M.VENTS.map(x => [x]), disposition: 'vents' }),
+      champ(r, 'pression', 'Pression (hPa)', { aide: 'Ramenée au niveau de la mer, pour pouvoir comparer' })),
+    repli(`${r.id}-suite`, 'suite', suite, h('div', { class: 'grille' }, champ(r, 'nuages', 'Nuages', { ...sym, classe: 'large', mode: 'ajout', puces: { 'Types de nuages': M.NUAGES.map(([a, b]) => [a, '', b]) } }),
       champ(r, 'precip', 'Précipitations et autres conditions', { ...sym, classe: 'large', mode: 'ajout', puces: { Neige: M.PRECIP.slice(6, 12).map(([a, b]) => [a, '', b]), Pluie: M.PRECIP.slice(0, 6).map(([a, b]) => [a, '', b]), 'Bruine, verglas, averses, grêle': M.PRECIP.slice(12).map(([a, b]) => [a, '', b]), 'Brouillard, orage, poudrerie': M.AUTRES.map(([a, b]) => [a, '', b]) } }),
-      champ(r, 'vent', 'Force du vent (km/h)', { puces: { 'Échelle de Beaufort': M.BEAUFORT.map(([b, k, d]) => [`Beaufort ${b} (${k} km/h)`, d]) } }), champ(r, 'ventDir', 'Le vent vient de', { puces: M.VENTS.map(x => [x]) }),
-      champ(r, 'pression', 'Pression (hPa)', { aide: 'Ramenée au niveau de la mer, pour pouvoir comparer' }), champ(r, 'pressionTend', 'Tendance de la pression', { puces: t, ...auto('pressionTend') }),
-      champ(r, 'texte', 'Remarque', { long: true, classe: 'large' }), champ(r, 'date', 'Date réelle du relevé', { date: true, calc: () => { const d = dateDe(r, j); return d ? d.split('-').reverse().join('/') : null; }, source: 'Selon la journée et l’heure' })), finFiche(r, 'Relevé')];
+      champ(r, 'tempTend', 'Tendance de la température', { puces: t, ...auto('tempTend') }), champ(r, 'pressionTend', 'Tendance de la pression', { puces: t, ...auto('pressionTend') }),
+      champ(r, 'texte', 'Remarque', { long: true, classe: 'large' }), champ(r, 'date', 'Date réelle du relevé', { date: true, calc: () => { const d = dateDe(r, j); return d ? d.split('-').reverse().join('/') : null; }, source: 'Selon la journée et l’heure' }))), finFiche(r, 'Relevé')];
 }
 // ---------- Sur l'eau
 const limitesTxt = j => [reglage(j, 'limiteVent') && `vent ${unite(reglage(j, 'limiteVent'), 'km/h')}`, reglage(j, 'limiteVagues') && `vagues ${unite(reglage(j, 'limiteVagues'), 'm')}`].filter(Boolean).join(', ');
@@ -452,7 +463,7 @@ function autresSections(j) {
   return l.length > 0 && h('div', {}, h('p', { class: 'doux' }, 'Ajouter une section'), h('div', { class: 'rang' }, l.map(([k, n]) => h('button', { class: 'btn petit', onclick: () => { reglerSection(j, k, k); page(); montrer(`${j.id}-${k}`); } }, n))));
 }
 function vivantSections(j, ouverte, heure) {
-  const listes = (types, vide) => vivant(() => { const l = types.flatMap(t => enfants(j.id, t)).sort((a, b) => (C.parseHeure(lire(a, 'heure')) ?? 1e4) - (C.parseHeure(lire(b, 'heure')) ?? 1e4)); return l.length ? h('ul', { class: 'liste' }, l.map(r => h('li', {}, h('a', { class: 'ligne', href: `#/${r.type}/${r.id}` }, joindre(lire(r, 'heure'), texteEau(r)))))) : h('p', { class: 'doux' }, vide); });
+  const listes = (types, vide) => vivant(() => { const l = types.flatMap(t => enfants(j.id, t)).sort((a, b) => (C.parseHeure(lire(a, 'heure')) ?? 1e4) - (C.parseHeure(lire(b, 'heure')) ?? 1e4)); return l.length ? h('ul', { class: 'liste' }, l.map(r => h('li', {}, h('a', { class: 'ligne', href: `#/${r.type}/${r.id}` }, insecable(joindre(lire(r, 'heure'), texteEau(r))))))) : h('p', { class: 'doux' }, vide); });
   const hier = k => ({ calc: () => repris(k)(j), source: 'Repris du jour précédent' });
   const depart = () => [champ(j, 'embarcations', 'Embarcations', { ex: '3 canots, 1 kayak', ...hier('embarcations') }), champ(j, 'miseEau', 'Mise à l’eau'), champ(j, 'sortieEau', 'Sortie de l’eau'), champ(j, 'eauTemp', 'Température de l’eau (°C)')];
   const securite = () => [h('h3', {}, 'Sécurité'), h('div', { class: 'grille' }, champ(j, 'limiteVent', 'Vent maximum du groupe (km/h)', hier('limiteVent')), champ(j, 'limiteVagues', 'Vagues maximum du groupe (m)', { ...hier('limiteVagues'), aide: 'Les limites restent affichées en haut de la journée.' }), champ(j, 'vetements', 'Vêtements pour l’eau', { ex: 'Combinaison étanche, isothermique', ...hier('vetements') }), champ(j, 'echappatoires', 'Échappatoires sur le trajet', { long: true, classe: 'large', ex: 'Plages, routes, chalets, réseau cellulaire' }))];
@@ -486,7 +497,7 @@ function sectionNeige(j, ouverte, heure) {
   return section(`${j.id}-neige`, 'Ski et neige', ouverte, h('h3', {}, 'Avant de partir'), h('div', { class: 'grille' },
     champ(j, 'avBulletin', 'Bulletin d’avalanche', { classe: 'large', ex: 'Source, date et heure de publication' }), champ(j, 'dangerAlpin', 'Danger, zone alpine', { puces: DANGER }), champ(j, 'dangerLimite', 'Danger, limite forestière', { puces: DANGER }), champ(j, 'dangerForet', 'Danger, sous la limite', { puces: DANGER }),
     champ(j, 'avProblemes', 'Problèmes d’avalanche', { classe: 'large', mode: 'ajout', puces: { 'Types de problèmes': PROBLEMES.map(x => [x]) } }), champ(j, 'avTerrain', 'Terrain prévu', { long: true, classe: 'large' }), champ(j, 'demiTour', 'Heure de demi-tour', { heure: () => false, aide: 'Affichée en haut de la journée.' })),
-  h('h3', {}, 'En route'), vivant(() => { const l = liste(); return l.length ? h('ul', { class: 'liste' }, l.map(r => h('li', {}, h('a', { class: 'ligne', href: `#/${r.type}/${r.id}` }, joindre(lire(r, 'heure'), texteNeige(r)))))) : h('p', { class: 'doux' }, 'Aucune observation pour l’instant.'); }),
+  h('h3', {}, 'En route'), vivant(() => { const l = liste(); return l.length ? h('ul', { class: 'liste' }, l.map(r => h('li', {}, h('a', { class: 'ligne', href: `#/${r.type}/${r.id}` }, insecable(joindre(lire(r, 'heure'), texteNeige(r))))))) : h('p', { class: 'doux' }, 'Aucune observation pour l’instant.'); }),
   h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => nouveau('neige', j) }, 'Observation de neige'), h('button', { class: 'btn', onclick: () => nouveau('essai', j) }, 'Test du manteau')),
   h('h3', {}, 'Au retour'), h('div', { class: 'grille' }, champ(j, 'skie', 'Ce qu’on a skié', { long: true }), champ(j, 'evite', 'Ce qu’on a évité, et pourquoi', { long: true })), h('p', { class: 'doux' }, 'L’app note tes observations. Elle ne juge jamais si une pente est stable.'), boutonRetirer(j, 'neige', 'Ski et neige', () => pleinDe.neige(j)));
 }
@@ -550,19 +561,29 @@ function page() {
   const b = $('.barre'); b.hidden = !(ok && p === 'jour');
   if (!b.hidden) {
     const direct = enDirect(r), types = [['note', 'Note'], ['meteo', 'Météo'], ...(estNeige(r) && voirNeige(r) ? [['neige', 'Neige']] : []), ...(estMer(r) && voirMer(r) ? [['mer', 'Mer']] : []), ...(estRiviere(r) && voirRiviere(r) ? [...(estLacSeul(r) ? [] : [['rapide', 'Rapide']]), ['portage', 'Portage']] : [])], deux = types.length > 3;
-    b.style.gridTemplateColumns = `repeat(${types.length},1fr)${direct && !deux ? ' 1.7fr' : ''}`; b.classList.toggle('serre', types.length > 2 && (direct || deux)); b.classList.toggle('etages', direct && deux); document.body.classList.toggle('barre-haute', direct && deux);
+    b.style.setProperty('--colonnes', `repeat(${types.length},1fr)${direct && !deux ? ' 1.7fr' : ''}`); b.classList.toggle('serre', types.length > 2 && (direct || deux)); b.classList.toggle('etages', direct && deux); b.classList.toggle('pair', types.length % 2 === 0);
     b.replaceChildren(...types.map(([t, n]) => h('button', { class: 'btn', onclick: () => nouveau(t, r) }, n)), ...(direct ? [vivant(() => {
       const s = prochain(r), parti = lire(r, 'depart'); return h('button', { class: 'btn fort', onclick: () => pointAtteint(r) }, parti ? 'Arrivé au point' : 'Départ', h('small', {}, parti ? (s ? lire(s, 'nom') || 'Point sans nom' : 'Nouveau point') : departDe(r, 'nom'))); })] : []));
   }
-  scrollTo(0, meme ? y : 0); if (ok && p === 'note' && !lire(r, 'texte')) main.querySelector('textarea').focus();
+  ajusterBarre(); scrollTo(0, meme ? y : 0); if (ok && p === 'note' && !lire(r, 'texte')) main.querySelector('textarea').focus();
 }
+/** Texte agrandi : la barre passe sur deux rangs dès qu'un nom ne tient plus. Sa hauteur réserve la place au bas de la page. */
+function ajusterBarre() {
+  const b = $('.barre'), pied = $('main .pied'); b.classList.remove('deborde');
+  if (!b.hidden && b.offsetWidth) b.classList.toggle('deborde', [...b.querySelectorAll('.btn')].some(x => [...x.childNodes].some(n => { const r = document.createRange(); r.selectNodeContents(n); return n.nodeName !== 'SMALL' && r.getBoundingClientRect().width > x.clientWidth; })));
+  const e = pied || b, fixe = !e.hidden && getComputedStyle(e).position === 'fixed'; document.documentElement.style.setProperty('--bas', `${fixe ? e.offsetHeight : 0}px`);
+}
+addEventListener('resize', ajusterBarre); document.fonts?.ready.then(ajusterBarre);
 function theme() { const t = stock.get('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'sombre' : 'clair'); document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = t === 'sombre' ? '#22543b' : '#1d4a33'; }
 theme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
 addEventListener('hashchange', () => { if (location.hash !== derniere) page(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (main.childElementCount && !location.hash.split('/')[1]) page(); });
 // Au retour dans l'app après minuit ou le matin, « aujourd'hui » a changé
 setInterval(() => { if (!document.hidden) actualiser(); }, 60000);
-let jourVu = auj(); document.addEventListener('visibilitychange', () => { if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
+let jourVu = auj(); let cacheDepuis = 0; document.addEventListener('visibilitychange', () => {
+  // Retour après un moment : les sections ouvertes suivent ce qui a été noté depuis
+  if (document.hidden) cacheDepuis = Date.now(); else if (Date.now() - cacheDepuis > 600000 && libre() && !$('dialog[open]') && main.childElementCount) page();
+  if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
 S.surEtat((e, err) => { $('.etat').textContent = e === 'ok' ? 'Enregistré' : e === 'cours' ? 'Enregistrement' : 'Non enregistré'; const a = $('.alerte'); a.hidden = e !== 'erreur' && !(e === 'cours' && !a.hidden); if (e === 'erreur') a.textContent = `L’enregistrement échoue (${err?.name || 'erreur'}). Ne ferme pas l’app : elle réessaie. Libère de l’espace et note l’essentiel sur papier.`; });
 Sync.surEtat(actualiser);
 S.surChangement(q => { if (q === 'ailleurs' && !document.activeElement?.matches('input,textarea')) page(); else actualiser(); });

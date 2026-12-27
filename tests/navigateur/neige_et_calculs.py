@@ -30,12 +30,12 @@ async def m():
     # météo, tendances
     for h,t,pr in [(8,'-12','1012'),(11,'-8','1003')]:
       await T(h,30); await g.locator('.barre').get_by_text('Météo').click(); await V('Température (°C)').fill(t); await V('Pression (hPa)').fill(pr); await w(); last=[await ph('Tendance de la température'),await ph('Tendance de la pression')]; await g.get_by_role('link',name='Terminé').click()
-    ck('tendances',last==['↗','↓'],last); ck('fil','-8 °C ↗' in await g.locator('.fil').inner_text())
+    ck('tendances',last==['↗','↓'],last); ck('fil','-8 °C ↗' in (await g.locator('.fil').inner_text()).replace('\u00a0',' '))
     await g.locator('.barre').get_by_text('Météo').click(); await g.get_by_role('link',name='Fiche des symboles').click(); await w(); await g.screenshot(path=SH+'fiche.png',full_page=True); ck('fiche',await g.locator('.fiche svg').count()==52,await g.locator('.fiche svg').count()); await g.get_by_role('link',name='Retour').click(); await w(); ck('retour au relevé',await g.get_by_role('heading',name='Relevé météo').count()==1); await g.get_by_role('link',name='Terminé').click()
     # neige
     await g.locator('.barre').get_by_text('Neige').click(); await B('Whoumf').click(); await V('Neige fraîche (cm)').fill('25'); await V('Inclinaison (°)').fill('32'); await B('SE').click(); await g.screenshot(path=SH+'neige.png'); await g.get_by_role('link',name='Terminé').click()
     await g.locator('details[id$=-neige]').evaluate('e=>e.open=true'); await B('Test du manteau').click(); await g.get_by_role('button',name='CT test de compression').click(); await V('Résultat').fill('CTM 15, SP'); await V('Profondeur de la rupture (cm)').fill('35'); await g.get_by_role('link',name='Terminé').click(); await w()
-    f=await g.locator('.fil').inner_text(); ck('neige dans le fil','signes : Whoumf' in f and 'Test : CT, CTM 15, SP, à 35 cm' in f,f)
+    f=(await g.locator('.fil').inner_text()).replace('\u00a0',' '); ck('neige dans le fil','signes : Whoumf' in f and 'Test : CT, CTM 15, SP, à 35 cm' in f,f)
     await T(13,5); await g.reload(); await w(300); ck('demi-tour passé',await g.get_by_text('Heure de demi-tour passée').count()==1); ck('débordement',await g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)
     async with g.expect_download() as d: await B('PDF de la journée').click()
     await (await d.value).save_as(SH+'ski.pdf'); t=subprocess.run(['pdftotext','-layout',SH+'ski.pdf','-'],capture_output=True,text=True).stdout
