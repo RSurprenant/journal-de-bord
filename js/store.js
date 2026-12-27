@@ -107,7 +107,7 @@ export function creer(type, parent, f = {}) {
   for (const k in f) if (f[k] !== '') { r.f[k] = f[k]; r.t[k] = Date.now(); }
   return r;
 }
-export function enregistrer(r) { recs.set(r.id, r); etatEcoute(ecrireLocal(r) ? 'ok' : 'cours'); attente.add(r.id); ecrire(); }
+export function enregistrer(r) { recs.set(r.id, r); etatEcoute(ecrireLocal(r) ? 'ok' : 'cours'); attente.add(r.id); ecrire(); dispatchEvent(new Event('fiche')); }
 export function ecrireChamp(r, k, v) {
   if ((r.f[k] || '') === v) return;
   r.f[k] = v; r.t[k] = Math.max(Date.now(), (r.t[k] || 0) + 1);
@@ -126,33 +126,42 @@ function fusionner(d, garder) {
   const l = recs.get(d.id);
   if (!l) { recs.set(d.id, d); return { neuf: 1, maj: 0, versions: 0 }; }
   let maj = 0, versions = 0;
+  const vrai = (ta, tb) => (typeof garder === 'function' ? garder(ta, tb) : garder);
   const archiver = (k, v, t) => {
-    if (!garder || !v || k === 'ordre' || k.startsWith('_') || l.h.some(x => x.k === k && x.v === v)) return;
+    if (!v || k === 'ordre' || k.startsWith('_') || l.h.some(x => x.k === k && x.v === v)) return;
     l.h.push({ k, v, t }); if (l.h.length > 40) l.h.shift(); versions++;
   };
   for (const x of d.h) if (!l.h.some(y => y.k === x.k && y.v === x.v)) l.h.push(x);
   for (const k of Object.keys(d.f)) {
     const a = l.f[k] || '', b = d.f[k] || '', ta = l.t[k] || 0, tb = d.t[k] || 0;
     if (a === b) { l.t[k] = Math.max(ta, tb); continue; }
-    if (tb > ta || (tb === ta && b > a)) { archiver(k, a, ta); l.f[k] = b; l.t[k] = tb; maj++; }
-    else archiver(k, b, tb);
+    if (tb > ta || (tb === ta && b > a)) { if (vrai(ta, tb)) archiver(k, a, ta); l.f[k] = b; l.t[k] = tb; maj++; }
+    else if (vrai(ta, tb)) archiver(k, b, tb);
   }
   return { neuf: 0, maj, versions };
 }
 export const exporter = () => JSON.stringify({ format: 'journal-de-bord', version: 2, date: new Date().toISOString(), fiches: [...recs.values()] }, null, 1);
 
+/** Copie propre d'une fiche venue d'ailleurs (sauvegarde ou synchro). */
+export function nettoyer(x) {
+  if (!x || typeof x.id !== 'string' || !x.id || !TYPES.has(x.type) || typeof x.f !== 'object' || !x.f) throw new Error('Sauvegarde abîmée : une fiche est illisible. Rien n’a été importé.');
+  const r = { id: x.id, type: x.type, parent: String(x.parent || ''), f: {}, t: {}, h: [] };
+  for (const [k, v] of Object.entries(x.f)) if (typeof v === 'string' && /^\w+$/.test(k) && k !== '__proto__') { r.f[k] = v; r.t[k] = Number(x.t?.[k]) || 0; }
+  if (Array.isArray(x.h)) r.h = x.h.filter(y => y && typeof y.k === 'string' && typeof y.v === 'string').map(y => ({ k: y.k, v: y.v, t: Number(y.t) || 0 }));
+  return r;
+}
+/** Fiche reçue par la synchro. Renvoie vrai si quelque chose a changé ici. */
+export function recevoir(x, conflit) {
+  const b = fusionner(structuredClone(x), conflit); if (!b.neuf && !b.maj && !b.versions) return false;
+  ecrireLocal(recs.get(x.id)); attente.add(x.id); ecrire(); return true;
+}
+export const annoncer = () => ecoute('ailleurs');
 export function importer(texte) {
   let j; try { j = JSON.parse(texte); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   if (j?.format !== 'journal-de-bord' || !Array.isArray(j.fiches)) throw new Error('Ce fichier ne vient pas du Journal de bord.');
   if (j.version > 2) throw new Error('Cette sauvegarde vient d’une version plus récente de l’app. Mets l’app à jour, puis réessaie.');
-  const propres = j.fiches.map(x => {
-    if (!x || typeof x.id !== 'string' || !x.id || !TYPES.has(x.type) || typeof x.f !== 'object' || !x.f) throw new Error('Sauvegarde abîmée : une fiche est illisible. Rien n’a été importé.');
-    const r = { id: x.id, type: x.type, parent: String(x.parent || ''), f: {}, t: {}, h: [] };
-    for (const [k, v] of Object.entries(x.f)) if (typeof v === 'string' && /^\w+$/.test(k) && k !== '__proto__') { r.f[k] = v; r.t[k] = Number(x.t?.[k]) || 0; }
-    if (Array.isArray(x.h)) r.h = x.h.filter(y => y && typeof y.k === 'string' && typeof y.v === 'string').map(y => ({ k: y.k, v: y.v, t: Number(y.t) || 0 }));
-    return r;
-  });
+  const propres = j.fiches.map(nettoyer);
   const bilan = { neuf: 0, maj: 0, versions: 0 };
   for (const r of propres) { const b = fusionner(r, true); for (const k in bilan) bilan[k] += b[k]; attente.add(r.id); ecrireLocal(recs.get(r.id)); }
-  ecrire(); ecoute('import'); return bilan;
+  ecrire(); ecoute('import'); dispatchEvent(new Event('fiche')); return bilan;
 }
