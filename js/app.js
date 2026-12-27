@@ -373,7 +373,9 @@ function page() {
   try { contenu = [ok ? pj(r) : p === 'reglages' ? reglages() : p === 'symboles' ? pageSymboles() : accueil()]; }
   catch (e) { console.error(e); viderVivants(); contenu = [h('h1', {}, 'Cette page ne s’affiche pas'), h('p', {}, 'Tes données sont intactes. Fais une sauvegarde, puis essaie une autre page.'), h('div', { class: 'rang' }, h('button', { class: 'btn fort', onclick: sauvegarder }, 'Sauvegarder'), h('a', { class: 'btn', href: '#/' }, 'Sorties'), h('a', { class: 'btn', href: '#/reglages' }, 'Réglages')), h('p', { class: 'doux' }, `Détail : ${e.message}`)]; }
   main.replaceChildren(...contenu.flat(9).filter(Boolean));
-  const ret = $('#retour'); ret.hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.href = ok && p === 'jour' ? `#/sortie/${r.parent}` : ok && p !== 'sortie' ? `#/jour/${r.parent}` : '#/'; ret.textContent = ok && p === 'jour' ? 'Sortie' : ok && p !== 'sortie' ? 'Journée' : 'Sorties'; if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; }
+  // « Accueil » mène toujours à la liste des sorties ; à côté, la page parente quand il y en a une.
+  const ret = $('#retour'); $('#accueil').hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.hidden = !(ok && p !== 'sortie') && !(p === 'symboles' && avant.length > 2);
+  if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; } else if (ok) { ret.href = `#/${p === 'jour' ? 'sortie' : 'jour'}/${r.parent}`; ret.textContent = p === 'jour' ? 'Sortie' : 'Journée'; }
   const b = $('.barre'); b.hidden = !(ok && p === 'jour');
   if (!b.hidden) {
     const direct = enDirect(r), neige = estNeige(r); b.style.gridTemplateColumns = `repeat(${neige ? 3 : 2},1fr)${direct ? ' 1.7fr' : ''}`; b.classList.toggle('serre', direct && neige);
