@@ -117,7 +117,7 @@ const blocSauvegarde = () => h('div', { class: 'rang' }, h('button', { class: 'b
   vivant(() => h('span', { class: 'doux' }, stock.get('sauvegarde') ? `Dernière sauvegarde : ${quand(stock.get('sauvegarde'))}` : 'Aucune sauvegarde faite sur cet appareil')));
 
 // ---------- Pages
-const NOUVEAU = '1.4.1';
+const NOUVEAU = '1.4.2';
 /** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
 const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
   h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
@@ -374,7 +374,9 @@ function page() {
   const pj = r && !S.estSupprime(r) && { sortie: pageSortie, jour: pageJour, meteo: pageMeteo, note: pageNote, neige: pageNeige, essai: pageEssai }[p], ok = pj && r.type === p && (p === 'sortie' || (S.recs.has(r.parent) && !S.estSupprime(S.recs.get(r.parent))));
   viderVivants(); main.className = ok && p === 'jour' ? 'jour' : '';
   main.replaceChildren(...[ok ? pj(r) : p === 'reglages' ? reglages() : p === 'symboles' ? pageSymboles() : accueil()].flat(9).filter(Boolean));
-  const ret = $('#retour'); ret.hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.href = ok && p === 'jour' ? `#/sortie/${r.parent}` : ok && p !== 'sortie' ? `#/jour/${r.parent}` : '#/'; ret.textContent = ok && p === 'jour' ? 'Sortie' : ok && p !== 'sortie' ? 'Journée' : 'Sorties'; if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; }
+  // « Accueil » mène toujours à la liste des sorties ; à côté, la page parente quand il y en a une.
+  const ret = $('#retour'); $('#accueil').hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.hidden = !(ok && p !== 'sortie') && !(p === 'symboles' && avant.length > 2);
+  if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; } else if (ok) { ret.href = `#/${p === 'jour' ? 'sortie' : 'jour'}/${r.parent}`; ret.textContent = p === 'jour' ? 'Sortie' : 'Journée'; }
   const b = $('.barre'); b.hidden = !(ok && p === 'jour');
   if (!b.hidden) {
     const direct = enDirect(r), neige = estNeige(r); b.style.gridTemplateColumns = `repeat(${neige ? 3 : 2},1fr)${direct ? ' 1.7fr' : ''}`; b.classList.toggle('serre', direct && neige);
