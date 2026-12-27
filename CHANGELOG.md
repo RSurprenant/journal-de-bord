@@ -2,7 +2,10 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.4.2, 26 décembre 2026
+## 1.5.0, 26 décembre 2026
+- Synchronisation entre le téléphone et l'ordinateur avec un compte Google (Firebase). Fusion champ par champ, fonctionne sans réseau.
+
+## 1.4.2, 26 décembre 2026 (af2eb40)
 - Le lien « Accueil » revient en haut de chaque page.
 
 ## 1.4.1, 26 décembre 2026 (fbcbd07)

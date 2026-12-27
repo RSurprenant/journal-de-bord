@@ -4,6 +4,7 @@ import * as M from './symboles.js';
 import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant, montrer, choisirHeure } from './ui.js';
 import * as Sol from './soleil.js';
 import { declinaison } from './magnetisme.js';
+import * as Sync from './sync.js';
 const { lire, enfants, ecrireChamp } = S, main = document.querySelector('main'), $ = s => document.querySelector(s);
 const auj = () => C.iso(new Date()), stock = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -116,8 +117,20 @@ const quand = ms => { const d = new Date(+ms), t = C.fmtHeure(d.getHours() * 60 
 const blocSauvegarde = () => h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: sauvegarder }, 'Sauvegarder'),
   vivant(() => h('span', { class: 'doux' }, stock.get('sauvegarde') ? `Dernière sauvegarde : ${quand(stock.get('sauvegarde'))}` : 'Aucune sauvegarde faite sur cet appareil')));
 
+function ligneSync() {
+  const e = Sync.etat; if (!e.actif) return null; const n = e.compte ? Sync.nbAEnvoyer() : 0;
+  return h('p', { class: 'doux' }, e.travaille ? 'Synchronisation en cours' : e.erreur || (n ? `${n} fiche${n > 1 ? 's' : ''} à envoyer` : e.quand ? `Synchronisé ${quand(e.quand)}` : 'Synchronisation au prochain réseau'), e.erreur && n ? ` ${n} fiche${n > 1 ? 's' : ''} à envoyer.` : '');
+}
+/** Le module de connexion se charge avant le clic : sinon Chrome bloque la fenêtre de Google. */
+function sectionSync() {
+  Sync.charger();
+  return [h('h2', {}, 'Synchronisation'), vivant(() => { const e = Sync.etat;
+    if (e.compte) return [h('p', {}, `Connecté : ${e.compte.email}`), ligneSync(), h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => Sync.tour() }, 'Synchroniser maintenant'), h('button', { class: 'btn lien', onclick: () => { if (confirm('Se déconnecter ? Tes sorties restent sur cet appareil et dans Firebase.')) Sync.deconnecter(); } }, 'Se déconnecter'))];
+    return [h('p', {}, 'Connecte le même compte Google sur ton téléphone et ton ordinateur. L’app fonctionne pareil sans connexion.'), e.erreur && h('p', {}, h('b', {}, e.erreur)), h('div', {}, h('button', { class: 'btn fort', disabled: !e.pret, onclick: () => Sync.connecter() }, e.pret ? 'Se connecter avec Google' : navigator.onLine ? 'Préparation…' : 'Demande du réseau'))]; })];
+}
+
 // ---------- Pages
-const NOUVEAU = '1.4.2';
+const NOUVEAU = '1.5.0';
 /** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
 const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
   h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
@@ -127,7 +140,7 @@ function accueil() {
     j && h('a', { class: 'btn', href: `#/jour/${j.id}` }, `Ouvrir la journée en cours : ${nomSortie(sortieDe(j))}`),
     avisIncomplet(), l.length ? h('ul', { class: 'liste' }, l.map(s => h('li', {}, h('a', { class: 'ligne', href: `#/sortie/${s.id}` }, h('h3', {}, nomSortie(s)), h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'activite')].filter(Boolean).join(', '))))))
       : (S.estComplet() || S.estIgnoree()) && h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
-    installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), blocSauvegarde()];
+    installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), h('div', {}, blocSauvegarde(), vivant(ligneSync))];
 }
 function pageSortie(s) {
   const l = joursDe(s);
@@ -355,7 +368,7 @@ function reglages() {
   const etat = h('div', {}, 'Vérification…'); verifier(etat);
   const fichier = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { const f = fichier.files[0]; if (!f) return; try { const b = S.importer(await f.text()); page(); toast(`Import réussi : ${b.neuf} fiche(s) ajoutée(s), ${b.maj} champ(s) mis à jour, ${b.versions} autre(s) version(s) gardée(s).`); } catch (e) { toast(e.message); } fichier.value = ''; } });
   const supp = [...S.recs.values()].filter(S.estSupprime), hist = [...S.recs.values()].flatMap(r => r.h.map(x => ({ r, x }))).sort((a, b) => b.x.t - a.x.t);
-  return [h('h1', {}, 'Sauvegarde et réglages'), h('h2', {}, 'Sauvegarde'), blocSauvegarde(),
+  return [h('h1', {}, 'Sauvegarde et réglages'), sectionSync(), h('h2', {}, 'Sauvegarde'), blocSauvegarde(),
     h('p', { class: 'doux' }, 'Le fichier contient toutes tes sorties. Fais-en un chaque soir. Il reste sur le téléphone, donc il ne protège pas contre la perte de l’appareil : copie-le ailleurs dès que tu as du réseau.'),
     h('div', {}, fichier, h('button', { class: 'btn', onclick: () => fichier.click() }, 'Importer une sauvegarde')), h('p', { class: 'doux' }, 'L’import s’ajoute à ce qui est déjà ici. Pour chaque champ, la saisie la plus récente gagne et l’autre reste dans les versions gardées.'),
     h('h2', {}, 'Cet appareil'), etat, h('div', {}, h('a', { class: 'btn', href: '#/symboles' }, 'Fiche des symboles')), h('h2', {}, 'Affichage'), h('div', { class: 'puces' }, [['', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, t]) => h('button', { class: 'puce', 'aria-pressed': String((stock.get('theme') || '') === v), onclick: () => { stock.set('theme', v); theme(); page(); } }, t))),
@@ -393,6 +406,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e
 setInterval(() => { if (!document.hidden) actualiser(); }, 60000);
 let jourVu = auj(); document.addEventListener('visibilitychange', () => { if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
 S.surEtat((e, err) => { $('.etat').textContent = e === 'ok' ? 'Enregistré' : e === 'cours' ? 'Enregistrement' : 'Non enregistré'; const a = $('.alerte'); a.hidden = e !== 'erreur' && !(e === 'cours' && !a.hidden); if (e === 'erreur') a.textContent = `L’enregistrement échoue (${err?.name || 'erreur'}). Ne ferme pas l’app : elle réessaie. Libère de l’espace et note l’essentiel sur papier.`; });
+Sync.surEtat(actualiser);
 S.surChangement(q => { if (q === 'ailleurs' && !document.activeElement?.matches('input,textarea')) page(); else actualiser(); });
 function lancer() { const j = jourActuel(); if (!location.hash && j) history.replaceState(null, '', `#/jour/${j.id}`); page(); }
 const libre = () => !document.activeElement?.matches('input,textarea');
