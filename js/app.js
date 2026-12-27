@@ -110,19 +110,21 @@ function dateDe(r, j) {
 function sauvegarder() {
   const d = new Date(), z = n => String(n).padStart(2, '0'), nom = `journal-de-bord_${C.iso(d)}_${z(d.getHours())}${z(d.getMinutes())}.json`;
   const u = URL.createObjectURL(new Blob([S.exporter()], { type: 'application/json' })); h('a', { href: u, download: nom }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-  stock.set('sauvegarde', String(Date.now())); actualiser(); toast(`Envoyé dans Téléchargements : ${nom}`);
+  stock.set('sauvegarde', String(Date.now())); actualiser(); toast(S.estComplet() ? `Envoyé dans Téléchargements : ${nom}` : 'Sauvegarde incomplète : certaines sorties ne sont pas encore chargées.');
 }
 const quand = ms => { const d = new Date(+ms), t = C.fmtHeure(d.getHours() * 60 + d.getMinutes()); return C.iso(d) === auj() ? `aujourd’hui à ${t}` : `${C.fmtDate(C.iso(d))} à ${t}`; };
 const blocSauvegarde = () => h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: sauvegarder }, 'Sauvegarder'),
   vivant(() => h('span', { class: 'doux' }, stock.get('sauvegarde') ? `Dernière sauvegarde : ${quand(stock.get('sauvegarde'))}` : 'Aucune sauvegarde faite sur cet appareil')));
 
 // ---------- Pages
+/** Première ouverture avec le nouveau stockage : dire que d'anciennes sorties manquent, sans bloquer l'app. */
+const avisIncomplet = () => !S.estComplet() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'Certaines sorties ne sont pas encore chargées.')), h('p', {}, 'Elles ne sont pas effacées : la base de données du téléphone ne répond pas. Redémarre le téléphone, puis rouvre l’app. En attendant, tu peux t’en servir : ce que tu écris est enregistré.'), h('p', { class: 'doux' }, `Bloqué à l’étape : ${S.etape}. Version 1.4.0`));
 function accueil() {
   const l = S.sorties().sort((a, b) => (dateJour(joursDe(b)[0] || {f:{}, parent: b.id}) || '').localeCompare(dateJour(joursDe(a)[0] || {f:{}, parent: a.id}) || '')), j = jourActuel();
   return [h('div', { class: 'rang' }, h('h1', {}, 'Sorties'), h('button', { class: 'btn fort', style: 'margin-left:auto', onclick: nouvelleSortie }, 'Nouvelle sortie')),
     j && h('a', { class: 'btn', href: `#/jour/${j.id}` }, `Ouvrir la journée en cours : ${nomSortie(sortieDe(j))}`),
-    l.length ? h('ul', { class: 'liste' }, l.map(s => h('li', {}, h('a', { class: 'ligne', href: `#/sortie/${s.id}` }, h('h3', {}, nomSortie(s)), h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'activite')].filter(Boolean).join(', '))))))
-      : h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
+    avisIncomplet(), l.length ? h('ul', { class: 'liste' }, l.map(s => h('li', {}, h('a', { class: 'ligne', href: `#/sortie/${s.id}` }, h('h3', {}, nomSortie(s)), h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'activite')].filter(Boolean).join(', '))))))
+      : S.estComplet() && h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
     installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), blocSauvegarde()];
 }
 function pageSortie(s) {
@@ -365,15 +367,7 @@ async function verifier(e) {
 
 // ---------- Navigation
 let installer = null, derniere = '', avant = '';
-/** Tant que la base n'a pas répondu, ne jamais montrer une liste vide ni permettre une sauvegarde vide. */
-function attenteDonnees() {
-  viderVivants(); main.className = ''; $('#retour').hidden = true; $('.barre').hidden = true;
-  main.replaceChildren(h('h1', {}, 'Tes sorties ne sont pas encore chargées'), h('p', {}, 'Elles sont toujours sur cet appareil. Une autre copie du Journal de bord, ouverte dans un onglet de Chrome, les retient probablement.'),
-    h('ol', {}, h('li', {}, 'Dans Chrome, ferme tous les onglets du Journal de bord.'), h('li', {}, 'Reviens ici : la page se remplit toute seule.'), h('li', {}, 'Sinon, ferme Chrome et l’app complètement, puis rouvre l’app.')),
-    h('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer'), h('p', { class: 'doux' }, `Bloqué à l’étape : ${S.etape}`));
-}
 function page() {
-  if (!S.estPret()) return attenteDonnees();
   const [, p, id] = location.hash.split('/'), r = id && trouver(id), y = scrollY, meme = derniere === location.hash; if (!meme) avant = derniere; derniere = location.hash;
   const pj = r && !S.estSupprime(r) && { sortie: pageSortie, jour: pageJour, meteo: pageMeteo, note: pageNote, neige: pageNeige, essai: pageEssai }[p], ok = pj && r.type === p && (p === 'sortie' || (S.recs.has(r.parent) && !S.estSupprime(S.recs.get(r.parent))));
   viderVivants(); main.className = ok && p === 'jour' ? 'jour' : '';
@@ -389,16 +383,17 @@ function page() {
 }
 function theme() { const t = stock.get('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'sombre' : 'clair'); document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = t === 'sombre' ? '#22543b' : '#1d4a33'; }
 theme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
-setTimeout(() => { if (!S.estPret() && !main.childElementCount) attenteDonnees(); }, 2000);
 addEventListener('hashchange', () => { if (location.hash !== derniere) page(); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S.estPret() && !location.hash.split('/')[1]) page(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (main.childElementCount && !location.hash.split('/')[1]) page(); });
 // Au retour dans l'app après minuit ou le matin, « aujourd'hui » a changé
 setInterval(() => { if (!document.hidden) actualiser(); }, 60000);
 let jourVu = auj(); document.addEventListener('visibilitychange', () => { if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
 S.surEtat((e, err) => { $('.etat').textContent = e === 'ok' ? 'Enregistré' : e === 'cours' ? 'Enregistrement' : 'Non enregistré'; const a = $('.alerte'); a.hidden = e !== 'erreur' && !(e === 'cours' && !a.hidden); if (e === 'erreur') a.textContent = `L’enregistrement échoue (${err?.name || 'erreur'}). Ne ferme pas l’app : elle réessaie. Libère de l’espace et note l’essentiel sur papier.`; });
 S.surChangement(q => { if (q === 'ailleurs' && !document.activeElement?.matches('input,textarea')) page(); else actualiser(); });
-S.ouvrir().then(() => { const j = jourActuel(); if (!location.hash && j) history.replaceState(null, '', `#/jour/${j.id}`); page(); })
-  .catch(e => main.replaceChildren(h('p', { class: 'alerte' }, `Impossible d’ouvrir les données sur cet appareil (${e?.name || 'erreur'}). Vérifie que tu n’es pas en navigation privée, puis recharge.`)));
+function lancer() { const j = jourActuel(); if (!location.hash && j) history.replaceState(null, '', `#/jour/${j.id}`); page(); }
+const libre = () => !document.activeElement?.matches('input,textarea');
+if (S.demarrer()) lancer(); else setTimeout(() => { if (!main.childElementCount) lancer(); }, 1500);
+S.relireBase().then(change => { if (!main.childElementCount) lancer(); else if (change && libre()) page(); else actualiser(); }, e => { console.error(e); if (!main.childElementCount) lancer(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(reg => {
   const pret = w => { if (w && navigator.serviceWorker.controller) { const b = $('#maj'); b.hidden = false; b.onclick = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('activer'); }; } };
   pret(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') pret(w); }); });
