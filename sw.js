@@ -1,5 +1,5 @@
 // Toute l'app est copiée sur l'appareil. À chaque publication : node outils/empreintes.mjs <version>
-const VERSION = '1.3.1', CACHE = `journal-${VERSION}`;
+const VERSION = '1.3.2', CACHE = `journal-${VERSION}`;
 const FICHIERS = {
   'css/app.css': '56be81b0645c63d5',
   'fonts/barlow-condensed-latin-500-normal.woff2': 'dc74cb43163e7bf3',
@@ -13,13 +13,13 @@ const FICHIERS = {
   'icons/icone-512.png': 'd3117d64b15d3cf2',
   'icons/icone.svg': 'e993b53dcafc9197',
   'index.html': '87a035fb851a399d',
-  'js/app.js': '496883f30c868e3b',
+  'js/app.js': '605c06c916c25d16',
   'js/calc.js': '7e4f69fd4c9402df',
   'js/magnetisme.js': '24127f6b4d7f1084',
   'js/pdf.js': '9412839bde3be80c',
-  'js/secours.js': '4db24d91a21b8b1b',
+  'js/secours.js': '565127ab20b3e107',
   'js/soleil.js': '9f7dbc888904baf6',
-  'js/store.js': '0df42c92b40027d2',
+  'js/store.js': 'f058e5d762637901',
   'js/symboles.js': 'f19c43d937d1e776',
   'js/ui.js': '0f80e8c482372e13',
   'manifest.webmanifest': '838370aa0e969715',
