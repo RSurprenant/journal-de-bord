@@ -354,18 +354,13 @@ function reglages() {
   return [h('h1', {}, 'Sauvegarde et réglages'), h('h2', {}, 'Sauvegarde'), blocSauvegarde(),
     h('p', { class: 'doux' }, 'Le fichier contient toutes tes sorties. Fais-en un chaque soir. Il reste sur le téléphone, donc il ne protège pas contre la perte de l’appareil : copie-le ailleurs dès que tu as du réseau.'),
     h('div', {}, fichier, h('button', { class: 'btn', onclick: () => fichier.click() }, 'Importer une sauvegarde')), h('p', { class: 'doux' }, 'L’import s’ajoute à ce qui est déjà ici. Pour chaque champ, la saisie la plus récente gagne et l’autre reste dans les versions gardées.'),
-    h('h2', {}, 'Cet appareil'), etat, h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'Tester un rechargement'), h('button', { class: 'btn', onclick: copierDiagnostic }, 'Copier le diagnostic')), h('p', { class: 'doux' }, 'Le diagnostic décrit les derniers démarrages de l’app. Il ne contient rien de ce que tu as écrit.'), h('div', {}, h('button', { class: 'btn', onclick: async () => { try { const r = await navigator.serviceWorker.getRegistration(); await r.update(); toast(r.installing || r.waiting ? 'Nouvelle version trouvée. Le bouton « Mettre à jour » va apparaître en haut.' : 'Tu as déjà la dernière version.'); } catch { toast('Vérification impossible sans réseau.'); } } }, 'Vérifier les mises à jour')), h('div', {}, h('a', { class: 'btn', href: '#/symboles' }, 'Fiche des symboles')), h('h2', {}, 'Affichage'), h('div', { class: 'puces' }, [['', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, t]) => h('button', { class: 'puce', 'aria-pressed': String((stock.get('theme') || '') === v), onclick: () => { stock.set('theme', v); theme(); page(); } }, t))),
+    h('h2', {}, 'Cet appareil'), etat, h('div', {}, h('a', { class: 'btn', href: '#/symboles' }, 'Fiche des symboles')), h('h2', {}, 'Affichage'), h('div', { class: 'puces' }, [['', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, t]) => h('button', { class: 'puce', 'aria-pressed': String((stock.get('theme') || '') === v), onclick: () => { stock.set('theme', v); theme(); page(); } }, t))),
     supp.length > 0 && [h('h2', {}, 'Corbeille'), h('ul', { class: 'liste' }, supp.map(r => h('li', { class: 'rang', style: 'padding:10px 0' }, h('span', { style: 'flex:1;min-width:0' }, `${TYPES[r.type]} : ${lire(r, 'nom') || lire(r, 'texte').slice(0, 80) || lire(r, 'heure') || 'sans nom'}`), h('button', { class: 'btn petit', onclick: () => { S.restaurer(r); page(); toast('Restauré.'); } }, 'Restaurer'))))],
     hist.length > 0 && [h('h2', {}, 'Versions gardées'), h('ul', { class: 'liste' }, hist.slice(0, 100).map(({ r, x }) => h('li', { class: 'rang', style: 'padding:10px 0' }, h('span', { style: 'flex:1;min-width:0' }, `${TYPES[r.type]}, ${NOMS[x.k] || x.k} : ${x.v}`, h('small', { class: 'doux', style: 'display:block' }, `Actuel : ${lire(r, x.k) || 'vide'}`)), lire(r, x.k) !== x.v && h('button', { class: 'btn petit', onclick: () => { const av = lire(r, x.k); if (av) r.h.push({ k: x.k, v: av, t: r.t[x.k] || 0 }); ecrireChamp(r, x.k, x.v); page(); } }, 'Reprendre'))))]];
 }
-async function copierDiagnostic() {
-  const t = await self.diagnostic();
-  try { await navigator.clipboard.writeText(t); toast('Diagnostic copié. Colle-le dans la conversation.'); }
-  catch { const d = h('dialog', { class: 'heure' }, h('h2', {}, 'Diagnostic'), h('textarea', { rows: 10, readonly: 'readonly', style: 'width:100%' }, t), h('button', { class: 'btn', onclick: () => d.close() }, 'Fermer')); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); d.querySelector('textarea').select(); }
-}
 async function verifier(e) {
-  let hors = false, protege = false, version = ''; try { version = (await caches.keys()).filter(k => k.startsWith('journal-')).map(k => k.slice(8))[0] || ''; } catch {} try { hors = !!(await caches.match(new URL('js/app.js', document.baseURI), { ignoreSearch: true })) && !!navigator.serviceWorker?.controller; } catch {} try { protege = await navigator.storage.persisted(); } catch {}
-  e.replaceChildren(h('table', {}, h('tr', {}, h('th', {}, 'Prêt hors ligne'), h('td', {}, hors ? `Oui, version ${version}` : 'Pas encore. Recharge la page une fois avec du réseau.')), h('tr', {}, h('th', {}, 'Stockage protégé'), h('td', {}, protege ? 'Oui, Android ne le videra pas pour faire de la place' : ['Non. Installe l’app sur l’écran d’accueil, puis ', h('button', { class: 'btn petit', onclick: async () => { const ok = await navigator.storage?.persist?.(); verifier(e); toast(ok ? 'Stockage protégé.' : 'Refusé par le navigateur pour l’instant.'); } }, 'demande la protection')]))));
+  let hors = false, protege = false; try { hors = !!(await caches.match(new URL('js/app.js', document.baseURI), { ignoreSearch: true })) && !!navigator.serviceWorker?.controller; } catch {} try { protege = await navigator.storage.persisted(); } catch {}
+  e.replaceChildren(h('table', {}, h('tr', {}, h('th', {}, 'Prêt hors ligne'), h('td', {}, hors ? 'Oui' : 'Pas encore. Recharge la page une fois avec du réseau.')), h('tr', {}, h('th', {}, 'Stockage protégé'), h('td', {}, protege ? 'Oui, Android ne le videra pas pour faire de la place' : ['Non. Installe l’app sur l’écran d’accueil, puis ', h('button', { class: 'btn petit', onclick: async () => { const ok = await navigator.storage?.persist?.(); verifier(e); toast(ok ? 'Stockage protégé.' : 'Refusé par le navigateur pour l’instant.'); } }, 'demande la protection')]))));
 }
 
 // ---------- Navigation
@@ -374,13 +369,8 @@ function page() {
   const [, p, id] = location.hash.split('/'), r = id && trouver(id), y = scrollY, meme = derniere === location.hash; if (!meme) avant = derniere; derniere = location.hash;
   const pj = r && !S.estSupprime(r) && { sortie: pageSortie, jour: pageJour, meteo: pageMeteo, note: pageNote, neige: pageNeige, essai: pageEssai }[p], ok = pj && r.type === p && (p === 'sortie' || (S.recs.has(r.parent) && !S.estSupprime(S.recs.get(r.parent))));
   viderVivants(); main.className = ok && p === 'jour' ? 'jour' : '';
-  let contenu;
-  try { contenu = [ok ? pj(r) : p === 'reglages' ? reglages() : p === 'symboles' ? pageSymboles() : accueil()]; }
-  catch (e) { console.error(e); viderVivants(); contenu = [h('h1', {}, 'Cette page ne s’affiche pas'), h('p', {}, 'Tes données sont intactes. Fais une sauvegarde, puis essaie une autre page.'), h('div', { class: 'rang' }, h('button', { class: 'btn fort', onclick: sauvegarder }, 'Sauvegarder'), h('a', { class: 'btn', href: '#/' }, 'Sorties'), h('a', { class: 'btn', href: '#/reglages' }, 'Réglages')), h('p', { class: 'doux' }, `Détail : ${e.message}`)]; }
-  main.replaceChildren(...contenu.flat(9).filter(Boolean));
-  // « Accueil » mène toujours à la liste des sorties ; à côté, la page parente quand il y en a une.
-  const ret = $('#retour'); $('#accueil').hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.hidden = !(ok && p !== 'sortie') && !(p === 'symboles' && avant.length > 2);
-  if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; } else if (ok) { ret.href = `#/${p === 'jour' ? 'sortie' : 'jour'}/${r.parent}`; ret.textContent = p === 'jour' ? 'Sortie' : 'Journée'; }
+  main.replaceChildren(...[ok ? pj(r) : p === 'reglages' ? reglages() : p === 'symboles' ? pageSymboles() : accueil()].flat(9).filter(Boolean));
+  const ret = $('#retour'); ret.hidden = !ok && p !== 'reglages' && p !== 'symboles'; ret.href = ok && p === 'jour' ? `#/sortie/${r.parent}` : ok && p !== 'sortie' ? `#/jour/${r.parent}` : '#/'; ret.textContent = ok && p === 'jour' ? 'Sortie' : ok && p !== 'sortie' ? 'Journée' : 'Sorties'; if (p === 'symboles') { ret.href = avant || '#/'; ret.textContent = 'Retour'; }
   const b = $('.barre'); b.hidden = !(ok && p === 'jour');
   if (!b.hidden) {
     const direct = enDirect(r), neige = estNeige(r); b.style.gridTemplateColumns = `repeat(${neige ? 3 : 2},1fr)${direct ? ' 1.7fr' : ''}`; b.classList.toggle('serre', direct && neige);
@@ -398,13 +388,9 @@ setInterval(() => { if (!document.hidden) actualiser(); }, 60000);
 let jourVu = auj(); document.addEventListener('visibilitychange', () => { if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
 S.surEtat((e, err) => { $('.etat').textContent = e === 'ok' ? 'Enregistré' : e === 'cours' ? 'Enregistrement' : 'Non enregistré'; const a = $('.alerte'); a.hidden = e !== 'erreur' && !(e === 'cours' && !a.hidden); if (e === 'erreur') a.textContent = `L’enregistrement échoue (${err?.name || 'erreur'}). Ne ferme pas l’app : elle réessaie. Libère de l’espace et note l’essentiel sur papier.`; });
 S.surChangement(q => { if (q === 'ailleurs' && !document.activeElement?.matches('input,textarea')) page(); else actualiser(); });
-self.etape?.('modules chargés');
-// Ouvrir l'app mène à la journée en cours. Recharger ou revenir en arrière garde la page où on est.
-S.ouvrir().then(() => { const j = jourActuel(), rattrape = /[?&]r=/.test(location.search), type = rattrape ? 'reload' : performance.getEntriesByType('navigation')[0]?.type;
-  if (rattrape) history.replaceState(null, '', location.pathname + location.hash);
-  if (!location.hash) history.replaceState(null, '', j && type !== 'reload' && type !== 'back_forward' ? `#/jour/${j.id}` : '#/'); page(); })
+S.ouvrir().then(() => { const j = jourActuel(); if (!location.hash && j) history.replaceState(null, '', `#/jour/${j.id}`); page(); })
   .catch(e => main.replaceChildren(h('p', { class: 'alerte' }, `Impossible d’ouvrir les données sur cet appareil (${e?.name || 'erreur'}). Vérifie que tu n’es pas en navigation privée, puis recharge.`)));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(reg => {
-  const pret = w => { if (w && navigator.serviceWorker.controller) { const b = $('#maj'); b.hidden = false; b.onclick = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.replace(`${location.pathname}?r=${Date.now()}${location.hash}`), { once: true }); w.postMessage('activer'); }; } };
+  const pret = w => { if (w && navigator.serviceWorker.controller) { const b = $('#maj'); b.hidden = false; b.onclick = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('activer'); }; } };
   pret(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') pret(w); }); });
 }).catch(() => {});

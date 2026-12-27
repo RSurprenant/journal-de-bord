@@ -1,8 +1,12 @@
 # Historique des versions
 
-Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis `node outils/empreintes.mjs <nouvelle version>`.
+Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.3.4, 26 décembre 2026
+## 1.3.5, 26 décembre 2026
+- Retour à la version 1.3.0, à la demande de Raoul. Les changements 1.3.1 à 1.3.4 sont retirés (ils restent dans l'historique).
+- Seul ajout : glisser vers le bas ne recharge plus la page.
+
+## 1.3.4, 26 décembre 2026 (969aa95)
 - Glisser vers le bas ne recharge plus la page (cause du blocage sur Android toujours inconnue).
 - « Mettre à jour » rouvre l'app au lieu de la recharger.
 - « Copier le diagnostic » et « Tester un rechargement » dans les réglages.
