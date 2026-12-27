@@ -2,7 +2,10 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.5.0, 26 décembre 2026
+## 1.6.0, 26 décembre 2026
+- Import d'un tracé GPX ou CalTopo (GeoJSON) : segments, distances, dénivelés, azimuts magnétiques et coordonnées UTM, avec aperçu et choix des points.
+
+## 1.5.0, 26 décembre 2026 (1fe930c)
 - Synchronisation entre le téléphone et l'ordinateur avec un compte Google (Firebase). Fusion champ par champ, fonctionne sans réseau.
 
 ## 1.4.2, 26 décembre 2026 (af2eb40)
