@@ -22,7 +22,7 @@ const enTete = (j, k) => lire(j, k) || lire(sortieDe(j), k);
 /** Valeur du même champ au jour précédent (cartes, déclinaison…). */
 const repris = k => j => { for (let p = precedent(j); p; p = precedent(p)) if (lire(p, k)) return lire(p, k); return null; };
 const segments = j => enfants(j.id, 'segment');
-const estNeige = j => /ski|planche|splitboard|raquette/i.test(enTete(j, 'activite'));
+const estNeige = j => /\bski|splitboard|snowboard|planche (à|a) neige|raquette/i.test(enTete(j, 'activite')) || ajoutee(j, 'neige');
 // Mer, rivière ou lac selon l'activité écrite, une fiche déjà notée, ou une section ajoutée à la main
 const ajoutee = (j, k) => lire(j, '_sections').split(',').includes(k);
 const estMer = j => /\bmer\b|marin|côti|voile|surf/i.test(enTete(j, 'activite')) || ajoutee(j, 'mer');
@@ -140,7 +140,7 @@ function sectionSync() {
 }
 
 // ---------- Pages
-const NOUVEAU = '1.7.0';
+const NOUVEAU = '1.7.1';
 /** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
 const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
   h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
@@ -273,8 +273,9 @@ function pageJour(j) {
       section(`${j.id}-prev`, 'Prévisions et soleil', false, h('div', { class: 'grille' }, champ(j, 'bulletin', 'Bulletin météo', { long: true, ex: 'AM, PM, soir, nuit' }), champ(j, 'interpretation', 'Mon interprétation sur le terrain', { long: true }), soleilChamp('lever', 'Lever'), soleilChamp('coucher', 'Coucher'), vivant(() => !soleilJour(j) && h('p', { class: 'doux large' }, !dateJour(j) ? 'Le soleil se calcule dès que la date de la journée est claire.' : 'Pour calculer le soleil, écris des coordonnées complètes (avec la zone, comme 19U) ou utilise ta position dans la page de la sortie.')))),
       section(`${j.id}-diner`, 'Dîner', direct && H >= 11 && H < 14, h('div', { class: 'grille' }, champ(j, 'dinerDebut', 'Début', heure), champ(j, 'dinerFin', 'Fin', heure), lieu(j, 'din'))),
       vivantSections(j, direct || futur, heure),
-      sectionNeige(j, estNeige(j) && (direct || futur), heure),
+      voirNeige(j) && sectionNeige(j, direct || futur, heure),
       section(`${j.id}-rando`, 'Randonnée', false, h('div', { class: 'grille' }, champ(j, 'sentiers', 'Nom et numéro des sentiers'), champ(j, 'pente', 'Degré de pente'), champ(j, 'etatSentier', 'État du sentier', { long: true, ex: 'Sec, boueux, enneigé, glacé, arbres tombés' }), champ(j, 'autres', 'Autres données', { long: true }))),
+      autresSections(j),
       section(`${j.id}-camp`, 'Camp et arrivée', direct && H >= 14, h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => au.arriveeEstimee()}), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => au.arrivee(), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
       section(`${j.id}-bilan`, 'Bilan de la journée', false, champ(j, 'retro', 'Risques et obstacles rencontrés, observations', { long: true }), champ(j, 'commentaires', 'Autres informations et commentaires', { long: true, ex: 'Rapport d’accident n°, équipement à réparer, suivi d’une demande' })))];
 }
@@ -429,19 +430,24 @@ async function fenetreMarees(j) {
 const MER = ['embarcations', 'miseEau', 'sortieEau', 'planEau', 'marees', 'courants', 'surf', 'bouees'], RIV = ['debit', 'debitSource', 'niveau', 'penteRiviere', 'glace'], EAU = ['eauTemp', 'vetements', 'echappatoires', 'limiteVent', 'limiteVagues'];
 const aDonnees = (j, champs, types) => champs.some(k => lire(j, k)) || types.some(t => enfants(j.id, t).length);
 const voirMer = j => estMer(j) || aDonnees(j, ['planEau', 'marees', 'courants', 'surf', 'bouees', '_marees'], ['mer']), voirRiviere = j => estRiviere(j) || aDonnees(j, RIV, ['rapide', 'portage']);
+const voirNeige = j => estNeige(j) || aDonnees(j, ['avBulletin', 'dangerAlpin', 'dangerLimite', 'dangerForet', 'avProblemes', 'avTerrain', 'demiTour', 'skie', 'evite'], ['neige', 'essai']);
+/** Boutons pour les sections que l'activité écrite n'a pas ouvertes. */
+function autresSections(j) {
+  const l = [['neige', 'Ski et neige', voirNeige], ['mer', 'Mer', voirMer], ['riviere', 'Rivière et lac', voirRiviere]].filter(([, , v]) => !v(j));
+  return l.length > 0 && h('div', {}, h('p', { class: 'doux' }, 'Ajouter une section'), h('div', { class: 'rang' }, l.map(([k, n]) => h('button', { class: 'btn petit', onclick: () => { ecrireChamp(j, '_sections', [...new Set([...lire(j, '_sections').split(',').filter(Boolean), k])].join(',')); page(); montrer(`${j.id}-${k}`); } }, n))));
+}
 function vivantSections(j, ouverte, heure) {
   const listes = (types, vide) => vivant(() => { const l = types.flatMap(t => enfants(j.id, t)).sort((a, b) => (C.parseHeure(lire(a, 'heure')) ?? 1e4) - (C.parseHeure(lire(b, 'heure')) ?? 1e4)); return l.length ? h('ul', { class: 'liste' }, l.map(r => h('li', {}, h('a', { class: 'ligne', href: `#/${r.type}/${r.id}` }, joindre(lire(r, 'heure'), texteEau(r)))))) : h('p', { class: 'doux' }, vide); });
   const hier = k => ({ calc: () => repris(k)(j), source: 'Repris du jour précédent' });
   const depart = () => [champ(j, 'embarcations', 'Embarcations', { ex: '3 canots, 1 kayak', ...hier('embarcations') }), champ(j, 'miseEau', 'Mise à l’eau'), champ(j, 'sortieEau', 'Sortie de l’eau'), champ(j, 'eauTemp', 'Température de l’eau (°C)')];
   const securite = () => [h('h3', {}, 'Sécurité'), h('div', { class: 'grille' }, champ(j, 'limiteVent', 'Vent maximum du groupe (km/h)', hier('limiteVent')), champ(j, 'limiteVagues', 'Vagues maximum du groupe (m)', { ...hier('limiteVagues'), aide: 'Les limites restent affichées en haut de la journée.' }), champ(j, 'vetements', 'Vêtements pour l’eau', { ex: 'Combinaison étanche, isothermique', ...hier('vetements') }), champ(j, 'echappatoires', 'Échappatoires sur le trajet', { long: true, classe: 'large', ex: 'Plages, routes, chalets, réseau cellulaire' }))];
-  const mer = voirMer(j), riv = voirRiviere(j), montrerS = k => () => { ecrireChamp(j, '_sections', [...new Set([...lire(j, '_sections').split(',').filter(Boolean), k])].join(',')); page(); montrer(`${j.id}-${k}`); };
+  const mer = voirMer(j), riv = voirRiviere(j);
   return [mer && section(`${j.id}-mer`, 'Mer', ouverte, h('div', { class: 'grille' }, depart(), champ(j, 'planEau', 'Type de plan d’eau', { ex: 'Baie, côte exposée, estuaire' }), champ(j, 'courants', 'Courants prévus', { ex: 'Force, direction, heure des étales' }), champ(j, 'surf', 'Prévisions de surf ou de houle'), champ(j, 'bouees', 'Bouées et aides à la navigation'),
       champ(j, 'marees', 'Marées (heures et hauteurs)', { long: true, classe: 'large', ex: 'PM 7 h 28, 1,6 m ; BM 13 h 42, 0,5 m' }), champ(j, 'lune', 'Phase de la lune', { calc: () => (dateJour(j) ? Eau.lune(dateJour(j)) : null) })),
       h('div', {}, h('button', { class: 'btn', onclick: () => fenetreMarees(j) }, lireMarees(j) ? 'Télécharger de nouveau les marées' : 'Télécharger les marées')), !dateJour(j) && h('p', { class: 'doux' }, 'Il faut d’abord une date claire.'),
       h('h3', {}, 'En route'), listes(['mer'], 'Aucune observation pour l’instant.'), h('div', {}, h('button', { class: 'btn', onclick: () => nouveau('mer', j) }, 'Observation en mer')), securite()),
     riv && section(`${j.id}-riviere`, 'Rivière et lac', ouverte, h('div', { class: 'grille' }, !mer && depart(), champ(j, 'debit', 'Débit (m³/s)'), champ(j, 'debitSource', 'Station et heure du relevé'), champ(j, 'niveau', 'Niveau de l’eau', { ex: 'Bas, moyen, haut, en crue' }), champ(j, 'penteRiviere', 'Pente de la rivière (m/km)'), champ(j, 'glace', 'Épaisseur de la glace (cm)')),
-      h('h3', {}, 'En route'), listes(['rapide', 'portage'], 'Aucun rapide ni portage pour l’instant.'), h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => nouveau('rapide', j) }, 'Rapide'), h('button', { class: 'btn', onclick: () => nouveau('portage', j) }, 'Portage')), !mer && securite(), h('p', { class: 'doux' }, 'L’app note tes rapides. Elle ne dit jamais si un passage est faisable.')),
-    (!mer || !riv) && h('div', { class: 'rang' }, !mer && h('button', { class: 'btn petit', onclick: montrerS('mer') }, 'Ajouter la section Mer'), !riv && h('button', { class: 'btn petit', onclick: montrerS('riviere') }, 'Ajouter la section Rivière et lac'))];
+      h('h3', {}, 'En route'), listes(['rapide', 'portage'], 'Aucun rapide ni portage pour l’instant.'), h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: () => nouveau('rapide', j) }, 'Rapide'), h('button', { class: 'btn', onclick: () => nouveau('portage', j) }, 'Portage')), !mer && securite(), h('p', { class: 'doux' }, 'L’app note tes rapides. Elle ne dit jamais si un passage est faisable.'))];
 }
 function texteEau(r) {
   const c = (k, avant, u = '') => lire(r, k) && `${avant}${u ? unite(lire(r, k), u) : lire(r, k)}`, l = {

@@ -2,7 +2,10 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.7.0, 26 décembre 2026
+## 1.7.1, 26 décembre 2026
+- La section Ski et neige apparaît seulement selon l'activité, si elle contient des données, ou si on l'ajoute.
+
+## 1.7.0, 26 décembre 2026 (6ef67e8)
 - Section Mer : observations, marées téléchargées (Service hydrographique du Canada), phase de la lune, courants.
 - Section Rivière et lac : rapides, portages, débit écrit à la main.
 - Limites de vent et de vagues du groupe, échappatoires, vêtements.
