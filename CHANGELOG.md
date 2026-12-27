@@ -2,7 +2,12 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.4.0, 26 décembre 2026
+## 1.4.1, 26 décembre 2026
+- Récupération des anciennes sorties une fiche à la fois, avec la progression affichée.
+- « Continuer sans elles » cache l'avis sans rien effacer.
+- La deuxième copie utilise une base neuve, jamais bloquée par l'ancienne.
+
+## 1.4.0, 26 décembre 2026 (5932cdb)
 - Nouveau stockage : chaque frappe est enregistrée aussitôt dans localStorage, qui fait démarrer l'app. IndexedDB devient une deuxième copie, en arrière-plan. Une base bloquée n'empêche plus l'app de s'ouvrir.
 - Les anciennes sorties sont recopiées dès que la base répond.
 

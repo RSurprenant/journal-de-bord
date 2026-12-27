@@ -10,8 +10,7 @@ export const surEtat = f => { etatEcoute = f; };
 // 1) localStorage, lue et écrite sur-le-champ. Aucune autre copie de l'app ne peut la bloquer : c'est elle qui fait démarrer l'app.
 // 2) IndexedDB, plus grande, mise à jour en arrière-plan. Si elle ne répond pas, l'app continue sans elle.
 const PRE = 'fiche:', FAIT = 'fiches_completes';
-let complet = false, ouverture = null, localPlein = false;
-/** Faux tant que la base n'a pas été relue et que tout n'est pas déjà dans la copie locale. */
+let complet = false, ouverture = null, localPlein = false; // complet : les anciennes sorties sont toutes récupérées
 export const estComplet = () => complet;
 export const aFiches = () => recs.size > 0;
 export let etape = 'démarrage';
@@ -19,7 +18,7 @@ function ecrireLocal(r) {
   try {
     const avant = localStorage.getItem(PRE + r.id); if (avant) fusionner(JSON.parse(avant), false); // une autre copie de l'app a pu écrire
     localStorage.setItem(PRE + r.id, JSON.stringify(r)); return true;
-  } catch { localPlein = true; try { localStorage.removeItem(FAIT); } catch {} return false; }
+  } catch { localPlein = true; return false; }
 }
 function lireLocal() {
   let n = 0;
@@ -32,28 +31,57 @@ export function demarrer() {
   addEventListener('storage', e => { if (e.key?.startsWith(PRE) && e.newValue) { try { fusionner(JSON.parse(e.newValue), false); ecoute('ailleurs'); } catch {} } });
   return complet;
 }
-function connexion() {
-  if (db) return Promise.resolve(db);
-  etape = 'ouverture de la base';
-  return ouverture ??= new Promise((ok, ko) => {
-    const r = indexedDB.open('journal-de-bord', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('fiches', { keyPath: 'id' });
-    r.onerror = () => ko(r.error);
+/** Ouvre une base. absente : ne pas la créer si elle n'existe pas (renvoie null). */
+function ouvrirBase(nom, absente) {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open(nom, 1); let neuve = false;
+    r.onupgradeneeded = () => { if (absente) { neuve = true; r.transaction.abort(); } else r.result.createObjectStore('fiches', { keyPath: 'id' }); };
+    r.onerror = e => { e.preventDefault?.(); neuve ? ok(null) : ko(r.error); };
     r.onsuccess = () => { const b = r.result; b.onversionchange = () => { b.close(); if (db === b) db = null; }; b.onclose = () => { if (db === b) db = null; }; ok(b); };
-  }).then(b => { ouverture = null; return db = b; }, e => { ouverture = null; throw e; });
+  });
 }
-/** Relit la base, la fusionne, et met les deux copies d'accord. Peut ne jamais finir si la base est bloquée : ne pas l'attendre. */
+// La deuxième copie vit dans une base neuve : l'ancienne, bloquée sur certains téléphones, ne sert plus qu'à récupérer d'anciennes sorties.
+const connexion = () => (db ? Promise.resolve(db) : ouverture ??= ouvrirBase('journal-de-bord-2').then(b => { ouverture = null; return db = b; }, e => { ouverture = null; throw e; }));
+/** Relit la deuxième copie, la fusionne, et met les deux d'accord. Peut ne jamais finir : ne pas l'attendre. */
 export async function relireBase() {
-  const b = await connexion(); etape = 'lecture des sorties';
+  const b = await connexion();
   const l = await new Promise((ok, ko) => { const q = b.transaction('fiches').objectStore('fiches').getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
-  const dansBase = new Map(l.map(x => [x.id, JSON.stringify(x)])); let change = !complet;
+  const dansBase = new Map(l.map(x => [x.id, JSON.stringify(x)])); let change = false;
   for (const x of l) { const z = fusionner(x, false); if (z.neuf || z.maj) change = true; }
-  let tout = true; for (const r of recs.values()) { if (dansBase.get(r.id) !== JSON.stringify(r)) attente.add(r.id); if (!ecrireLocal(r)) tout = false; }
-  if (tout) try { localStorage.setItem(FAIT, '1'); } catch {}
-  complet = true; etape = 'prêt'; ecrire(); return change;
+  for (const r of recs.values()) { if (dansBase.get(r.id) !== JSON.stringify(r)) attente.add(r.id); ecrireLocal(r); }
+  baseLue = true; ecrire(); return change;
 }
+let baseLue = false;
+/** Récupère les sorties d'avant la version 1.4, une fiche à la fois : une fiche illisible ne retient pas les autres. */
+export async function recupererAncienne(progres) {
+  if (complet) return;
+  const dire = t => { etape = t; progres(); };
+  dire('ouverture de l’ancienne base');
+  let b = await ouvrirBase('journal-de-bord', true);
+  if (b && !b.objectStoreNames.contains('fiches')) { b.close(); b = null; }
+  let restantes = 0, total = 0;
+  if (b) {
+    dire('liste des anciennes fiches');
+    const cles = await new Promise((ok, ko) => { const q = b.transaction('fiches').objectStore('fiches').getAllKeys(); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+    total = cles.length; let lues = 0; restantes = total;
+    const recue = x => { restantes--; lues++; if (x) { fusionner(x, false); const r = recs.get(x.id); ecrireLocal(r); attente.add(r.id); } if (!restantes) finir(b); };
+    for (const k of cles) {
+      await new Promise(suite => {
+        const q = b.transaction('fiches').objectStore('fiches').get(k), t = setTimeout(suite, 2500); // trop long : passer à la suivante, sans abandonner celle-ci
+        q.onsuccess = () => { clearTimeout(t); recue(q.result); suite(); }; q.onerror = e => { e.preventDefault(); clearTimeout(t); suite(); };
+      });
+      dire(`${lues} fiches récupérées sur ${total}`);
+    }
+    ecrire();
+  }
+  if (!restantes) finir(b); progres();
+}
+function finir(b) { complet = true; etape = 'prêt'; if (!localPlein) try { localStorage.setItem(FAIT, '1'); } catch {} b?.close(); ecoute('ailleurs'); }
+/** Cache l'avis. Rien n'est effacé : la récupération est retentée à chaque ouverture. */
+export const ignorerAncienne = v => { try { v ? localStorage.setItem('ancienne_ignoree', '1') : localStorage.removeItem('ancienne_ignoree'); } catch {} };
+export const estIgnoree = () => { try { return localStorage.getItem('ancienne_ignoree') === '1'; } catch { return false; } };
 // Une app cachée ne garde jamais la base ouverte.
-function liberer() { if (document.hidden && db && complet && !enCours && !attente.size) { db.close(); db = null; } }
+function liberer() { if (document.hidden && db && baseLue && !enCours && !attente.size) { db.close(); db = null; } }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return liberer();
   if (lireLocal()) ecoute('ailleurs');

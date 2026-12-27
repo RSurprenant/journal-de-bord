@@ -59,7 +59,7 @@ async def m():
     await g.wait_for_timeout(200); ck('nuit sur jour 1',await g.get_by_role('heading',name='Jour 1 de 2').count()==1); ck('dernier du fil','nuit' in (await g.locator('.fil li').last.inner_text()))
     await T(4,8,0); await g.goto(U+'#/'); await g.reload(); await g.goto(U); await g.wait_for_timeout(300)
     # brouillon vide non gardé
-    n0=await g.evaluate("new Promise(r=>{const q=indexedDB.open('journal-de-bord');q.onsuccess=()=>{q.result.transaction('fiches').objectStore('fiches').count().onsuccess=e=>r(e.target.result)}})")
+    n0=await g.evaluate("new Promise(r=>{const q=indexedDB.open('journal-de-bord-2');q.onsuccess=()=>{q.result.transaction('fiches').objectStore('fiches').count().onsuccess=e=>r(e.target.result)}})")
     await g.get_by_role('link',name='Jour précédent').count()
     # hors ligne
     srv.kill(); srv.wait(); await cx.set_offline(True); await g.reload(); await g.wait_for_timeout(500)
