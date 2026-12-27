@@ -2,7 +2,10 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.4.1, 26 décembre 2026
+## 1.4.2, 26 décembre 2026
+- Le lien « Accueil » revient en haut de chaque page.
+
+## 1.4.1, 26 décembre 2026 (fbcbd07)
 - Récupération des anciennes sorties une fiche à la fois, avec la progression affichée.
 - « Continuer sans elles » cache l'avis sans rien effacer.
 - La deuxième copie utilise une base neuve, jamais bloquée par l'ancienne.
