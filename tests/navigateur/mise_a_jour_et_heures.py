@@ -16,7 +16,7 @@ async def m():
     await L('Arrivée estimée').evaluate("e=>e.closest('details').open=true"); await L('Endroit',2).fill('Test gardé'); await w()
     await g.reload(); await w(500)
     # nouvelle version publiée
-    subprocess.run('cp -r '+R+'/{index.html,sw.js,css,js,vendor,fonts,icons,manifest.webmanifest} /tmp/site/',shell=True,executable='/bin/bash')
+    subprocess.run('cp -r '+R+'/{index.html,sw.js,css,js,vendor,fonts} /tmp/site/',shell=True,executable='/bin/bash')
     await g.reload(); await w(4000); ck('bouton mise à jour',await g.locator('#maj').is_visible()); await g.locator('#maj').click(); await w(1200)
     ck('données gardées',await g.get_by_text('Forillon').count()>0 and await g.locator('input').evaluate_all("l=>l.some(e=>e.value==='Test gardé')"))
     t=await g.locator('.haut').inner_text(); ck('soleil en haut','Lever du soleil 7 h' in t and 'coucher 15 h' in t,t); print(t.replace('\n',' | '))
