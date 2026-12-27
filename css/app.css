@@ -27,6 +27,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 150px;display:grid;gap:20p
 .btn.petit{min-height:44px;padding:4px 12px;font-size:16px;border-width:1px}
 .btn.lien{background:none;border-color:transparent!important;text-decoration:underline;text-underline-offset:3px;padding-inline:6px}
 .rang{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.avis{border:2px solid var(--ruban);border-radius:6px;padding:14px 16px;display:grid;gap:8px}
 .liste{list-style:none;margin:0;padding:0;border-top:2px solid var(--encre)}
 .liste>li{border-bottom:1px solid var(--ligne)}
 .liste a.ligne{display:block;padding:14px 4px;text-decoration:none}.liste a.ligne:hover h3{text-decoration:underline}

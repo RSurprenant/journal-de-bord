@@ -2,7 +2,11 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.3.6, 26 décembre 2026
+## 1.4.0, 26 décembre 2026
+- Nouveau stockage : chaque frappe est enregistrée aussitôt dans localStorage, qui fait démarrer l'app. IndexedDB devient une deuxième copie, en arrière-plan. Une base bloquée n'empêche plus l'app de s'ouvrir.
+- Les anciennes sorties sont recopiées dès que la base répond.
+
+## 1.3.6, 26 décembre 2026 (b677757)
 - Corrigé : page verte avec seulement « Réglages ». Une autre copie de l'app (vieil onglet en veille) retenait la base de données, et l'app attendait sans fin.
 - Une copie cachée libère maintenant la base, et relit les données à son retour à l'écran.
 - Si les données tardent, l'app l'explique au lieu d'afficher une page vide ou une liste faussement vide.
