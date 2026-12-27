@@ -5,6 +5,7 @@ import { h, champ, section, vivant, viderVivants, actualiser, toast, maintenant,
 import * as Sol from './soleil.js';
 import { declinaison } from './magnetisme.js';
 import * as Sync from './sync.js';
+import * as Trace from './trace.js';
 const { lire, enfants, ecrireChamp } = S, main = document.querySelector('main'), $ = s => document.querySelector(s);
 const auj = () => C.iso(new Date()), stock = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -130,7 +131,7 @@ function sectionSync() {
 }
 
 // ---------- Pages
-const NOUVEAU = '1.5.0';
+const NOUVEAU = '1.6.0';
 /** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
 const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
   h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
@@ -247,7 +248,7 @@ function pageJour(j) {
           champ(j, 'rythmeMontee', 'Minutes par 330 m de montée', { ex: '60', ...hier('rythmeMontee') }), champ(j, 'rythmeDescente', 'Minutes par 330 m de descente', { ex: '20', ...hier('rythmeDescente'), aide: 'En ski, la descente n’ajoute souvent rien : mets 0.' }),
           champ(j, 'majoration', 'Correction des distances', { ex: '0 %', ...hier('majoration'), puces: [['+20 %', 'mesurées sur une carte']], aide: 'Seulement pour le temps. Rien à ajouter si la distance vient d’un tracé GPX.' }))),
         segments(j).map((x, n, t) => segment(j, x, n, t.length, heure)),
-        h('div', {}, h('button', { class: 'btn', onclick: () => { const x = ajouterSegment(j); page(); const e = document.getElementById(x.id); e.scrollIntoView({ block: 'center' }); e.querySelector('input').focus(); } }, 'Ajouter un segment')),
+        h('div', {}, h('button', { class: 'btn', onclick: () => { const x = ajouterSegment(j); page(); const e = document.getElementById(x.id); e.scrollIntoView({ block: 'center' }); e.querySelector('input').focus(); } }, 'Ajouter un segment'), ' ', boutonTrace(j)),
         vivant(() => { const c = tot(), f = (t, o, g) => (o.n || o.flou) ? h('span', {}, h('span', {}, `${t} `), g(o.t), o.flou ? ` (${o.flou} valeur${o.flou > 1 ? 's' : ''} non comptée${o.flou > 1 ? 's' : ''}, nombre pas clair)` : '') : null;
           const x = [f('Distance', c.distance, C.fmtKm), f('Montée', c.dplus, n => `+${C.fmtNum(n)} m`), f('Descente', c.dmoins, n => `-${C.fmtNum(n)} m`), f('Temps estimé', c.estime, C.fmtDuree), f('Temps réel', c.reel, C.fmtDuree)].filter(Boolean); return x.length ? h('div', { class: 'totaux' }, x) : null; }),
         vivant(() => { const c = tot(), n = segments(j).length, x = n && c.reel.n === n && c.distance.n === n && !c.dplus.flou && !c.dmoins.flou ? C.vitesseDeduite({ distance: c.distance.t, dplus: c.dplus.t, dmoins: c.dmoins.t, reel: c.reel.t, ...rythmes(j) }) : null;
@@ -262,6 +263,54 @@ function pageJour(j) {
       section(`${j.id}-rando`, 'Randonnée', false, h('div', { class: 'grille' }, champ(j, 'sentiers', 'Nom et numéro des sentiers'), champ(j, 'pente', 'Degré de pente'), champ(j, 'etatSentier', 'État du sentier', { long: true, ex: 'Sec, boueux, enneigé, glacé, arbres tombés' }), champ(j, 'autres', 'Autres données', { long: true }))),
       section(`${j.id}-camp`, 'Camp et arrivée', direct && H >= 14, h('div', { class: 'grille' }, champ(j, 'arriveeEstimee', 'Arrivée estimée', { calc: () => au.arriveeEstimee()}), champ(j, 'arrivee', 'Heure d’arrivée', { ...heure, calc: () => au.arrivee(), source: 'Heure du dernier point' }), lieu(j, 'arr', { nom: dernier('nom'), coord: dernier('coord') }))),
       section(`${j.id}-bilan`, 'Bilan de la journée', false, champ(j, 'retro', 'Risques et obstacles rencontrés, observations', { long: true }), champ(j, 'commentaires', 'Autres informations et commentaires', { long: true, ex: 'Rapport d’accident n°, équipement à réparer, suivi d’une demande' })))];
+}
+function boutonTrace(j) {
+  const f = h('input', { type: 'file', hidden: true, 'aria-label': 'Fichier du tracé', onchange: async () => {
+    const x = f.files[0]; f.value = ''; if (!x) return;
+    if (x.size > 30e6) return toast('Ce fichier est trop gros (plus de 30 Mo).');
+    try { fenetreTrace(j, Trace.lire(await x.text())); } catch (e) { toast(e.message); }
+  } });
+  return [f, h('button', { class: 'btn', onclick: () => f.click() }, 'Importer un tracé')];
+}
+/** Aperçu d'un tracé GPX ou CalTopo : on choisit les points, rien n'est écrit avant « Importer ». */
+function fenetreTrace(j, { lignes, reperes }) {
+  const avant = segments(j), corps = h('div', { style: 'display:grid;gap:14px' }), km = m => C.fmtNum(m / 1000, 1) + ' km';
+  let n = 0, inverse = false, ajouter = avant.length > 0, t, gardes;
+  const long = l => Trace.passages(l.pts, []).cum.at(-1);
+  const charger = () => { const pts = inverse ? [...lignes[n].pts].reverse() : lignes[n].pts; t = { pts, ...Trace.passages(pts, reperes) }; gardes = new Set(t.points.map((_, i) => i)); dessiner(); };
+  const choix = () => { const l = t.points.filter((_, i) => gardes.has(i)); return l.slice(1).map((p, i) => { const x = Trace.troncon(t.pts, t.cum, l[i].s, p.s); return { ...x, de0: x.de, de: l[i], vers: p }; }); };
+  const puce = (txt, on, clic) => h('button', { type: 'button', class: 'puce', 'aria-pressed': String(on), onclick: clic }, txt);
+  function dessiner() {
+    const s = choix(), d = s.reduce((a, x) => a + x.distance, 0), alt = s.length && s.every(x => x.deniv), titre = p => p.nom + (p.retour && !p.bout ? ' (retour)' : '');
+    corps.replaceChildren(...[
+      lignes.length > 1 && h('div', {}, h('h3', {}, 'Quel tracé ?'), h('div', { class: 'puces' }, lignes.map((l, i) => puce(`${l.nom || `Tracé ${i + 1}`}, ${km(long(l))}`, i === n, () => { n = i; charger(); })))),
+      dessin(t, gardes), h('div', { class: 'puces' }, puce('Inverser le sens', inverse, () => { inverse = !inverse; charger(); })),
+      h('div', {}, h('h3', {}, 'Points à garder'), h('p', { class: 'doux' }, 'Le premier coché devient le départ, le dernier l’arrivée. Pour une sortie de plusieurs jours, garde seulement les points de cette journée.'),
+        h('ul', { class: 'liste' }, t.points.map((p, i) => h('li', {}, h('label', { class: 'coche' }, h('input', { type: 'checkbox', checked: gardes.has(i), onchange: e => { e.target.checked ? gardes.add(i) : gardes.delete(i); dessiner(); } }), h('span', {}, titre(p)), h('span', { class: 'doux' }, km(p.s))))))),
+      t.loin > 0 && h('p', { class: 'doux' }, `${t.loin} repère${t.loin > 1 ? 's' : ''} à plus de 100 m du tracé, laissé${t.loin > 1 ? 's' : ''} de côté.`),
+      h('p', {}, h('b', {}, s.length ? `${s.length} segment${s.length > 1 ? 's' : ''}, ${km(d)}${alt ? `, +${C.fmtNum(s.reduce((a, x) => a + x.deniv.plus, 0))} m, -${C.fmtNum(s.reduce((a, x) => a + x.deniv.moins, 0))} m` : ''}` : 'Coche au moins deux points.')),
+      s.length > 0 && !alt && h('p', { class: 'doux' }, 'Ce fichier ne contient pas l’altitude : le dénivelé sera à écrire à la main.'),
+      avant.length > 0 && h('div', { class: 'puces' }, puce(`Ajouter après les ${avant.length} segments actuels`, ajouter, () => { ajouter = true; dessiner(); }), puce('Remplacer les segments actuels', !ajouter, () => { ajouter = false; dessiner(); })),
+      h('div', { class: 'fin' }, h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Annuler'), h('button', { type: 'button', class: 'btn fort', disabled: !s.length, onclick: () => { dlg.close(); ecrireTrace(j, s, ajouter ? [] : avant); } }, 'Importer')),
+    ].filter(Boolean));
+  }
+  const dlg = h('dialog', { class: 'heure', 'aria-label': 'Importer un tracé' }, h('h2', {}, 'Importer un tracé'), corps);
+  dlg.addEventListener('close', () => dlg.remove()); charger(); document.body.append(dlg); dlg.showModal(); dlg.scrollTop = 0;
+}
+function dessin(t, gardes) {
+  const pas = Math.max(1, Math.floor(t.pts.length / 600)), l = t.pts.filter((_, i) => i % pas === 0 || i === t.pts.length - 1), k = Math.cos(l[0][0] * Math.PI / 180);
+  const X = l.map(p => p[1] * k), Y = l.map(p => -p[0]), x0 = Math.min(...X), y0 = Math.min(...Y), e = Math.max(Math.max(...X) - x0, (Math.max(...Y) - y0) * 1.9, 1e-6), f = (x, y) => [(12 + (296 - (Math.max(...X) - x0) / e * 296) / 2 + (x - x0) / e * 296).toFixed(1), (12 + (y - y0) / e * 296).toFixed(1)], ht = Math.max(60, 24 + (Math.max(...Y) - y0) / e * 296);
+  const c = t.points.map((p, i) => { const q = Trace.position(t.pts, t.cum, p.s), [a, b] = f(q[1] * k, -q[0]); return `<circle cx="${a}" cy="${b}" r="5" class="${gardes.has(i) ? 'garde' : 'laisse'}"/>`; }).join('');
+  const s = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 ${ht.toFixed(0)}" class="apercu" role="img" aria-label="Forme du tracé, nord en haut"><polyline points="${l.map((_, i) => f(X[i], Y[i]).join(',')).join(' ')}"/>${c}</svg>`, 'image/svg+xml').documentElement; return document.importNode(s, true);
+}
+function ecrireTrace(j, s, retirer) {
+  const date = dateJour(j) || auj(), arr = x => String(Math.round(x)), dep = {}, d0 = s[0].de, premiers = !segments(j).length || retirer.length;
+  const az = x => { if (x.cap === null) return ''; const d = declinaison(date, x.de), m = Math.round(x.cap - (d ?? 0) + 360) % 360; return d === null ? `${m}° (vrai)` : `${m}°`; };
+  if (premiers) { if (!d0.bout) dep.dep_nom = d0.nom; dep.dep_coord = Sol.versUtm(s[0].de0[0], s[0].de0[1]); if (s[0].de0[2] !== null) dep.dep_alt = arr(s[0].de0[2]); }
+  const ecrits = Object.entries(dep).filter(([k, v]) => v && !lire(j, k)); retirer.forEach(S.supprimer);
+  const neufs = s.map(x => ajouterSegment(j, { nom: x.vers.bout ? 'Arrivée' : x.vers.nom, coord: Sol.versUtm(x.a[0], x.a[1]), azimut: az({ ...x, de: x.de0 }), distance: arr(x.distance / 10) + '0', ...(x.deniv ? { dplus: arr(x.deniv.plus), dmoins: arr(x.deniv.moins) } : {}) }));
+  ecrits.forEach(([k, v]) => ecrireChamp(j, k, v)); page(); montrer(`${j.id}-iti`);
+  toast(`${neufs.length} segment${neufs.length > 1 ? 's' : ''} importé${neufs.length > 1 ? 's' : ''}`, () => { neufs.forEach(S.supprimer); retirer.forEach(S.restaurer); ecrits.forEach(([k]) => ecrireChamp(j, k, '')); page(); });
 }
 /** Départ + temps estimés + dîner noté (sans le dîner s'il n'est pas noté). */
 function arriveeEstimee(j) {
