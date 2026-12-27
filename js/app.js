@@ -110,21 +110,23 @@ function dateDe(r, j) {
 function sauvegarder() {
   const d = new Date(), z = n => String(n).padStart(2, '0'), nom = `journal-de-bord_${C.iso(d)}_${z(d.getHours())}${z(d.getMinutes())}.json`;
   const u = URL.createObjectURL(new Blob([S.exporter()], { type: 'application/json' })); h('a', { href: u, download: nom }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-  stock.set('sauvegarde', String(Date.now())); actualiser(); toast(S.estComplet() ? `Envoyé dans Téléchargements : ${nom}` : 'Sauvegarde incomplète : certaines sorties ne sont pas encore chargées.');
+  stock.set('sauvegarde', String(Date.now())); actualiser(); toast(S.estComplet() || S.estIgnoree() ? `Envoyé dans Téléchargements : ${nom}` : 'Sauvegarde incomplète : certaines sorties ne sont pas encore chargées.');
 }
 const quand = ms => { const d = new Date(+ms), t = C.fmtHeure(d.getHours() * 60 + d.getMinutes()); return C.iso(d) === auj() ? `aujourd’hui à ${t}` : `${C.fmtDate(C.iso(d))} à ${t}`; };
 const blocSauvegarde = () => h('div', { class: 'rang' }, h('button', { class: 'btn', onclick: sauvegarder }, 'Sauvegarder'),
   vivant(() => h('span', { class: 'doux' }, stock.get('sauvegarde') ? `Dernière sauvegarde : ${quand(stock.get('sauvegarde'))}` : 'Aucune sauvegarde faite sur cet appareil')));
 
 // ---------- Pages
-/** Première ouverture avec le nouveau stockage : dire que d'anciennes sorties manquent, sans bloquer l'app. */
-const avisIncomplet = () => !S.estComplet() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'Certaines sorties ne sont pas encore chargées.')), h('p', {}, 'Elles ne sont pas effacées : la base de données du téléphone ne répond pas. Redémarre le téléphone, puis rouvre l’app. En attendant, tu peux t’en servir : ce que tu écris est enregistré.'), h('p', { class: 'doux' }, `Bloqué à l’étape : ${S.etape}. Version 1.4.0`));
+const NOUVEAU = '1.4.1';
+/** Anciennes sorties pas encore récupérées : le dire, sans bloquer l'app. */
+const avisIncomplet = () => vivant(() => !S.estComplet() && !S.estIgnoree() && h('div', { class: 'avis' }, h('p', {}, h('b', {}, 'D’anciennes sorties ne sont pas encore récupérées.')), h('p', {}, 'L’app fonctionne : ce que tu écris maintenant est enregistré. Les anciennes ne sont pas effacées, et l’app réessaie à chaque ouverture.'),
+  h('button', { class: 'btn', onclick: () => { S.ignorerAncienne(true); page(); toast('Avis caché. Rien n’a été effacé.', () => { S.ignorerAncienne(false); page(); }); } }, 'Continuer sans elles'), h('p', { class: 'doux' }, `Étape : ${S.etape}. Version ${NOUVEAU}`)));
 function accueil() {
   const l = S.sorties().sort((a, b) => (dateJour(joursDe(b)[0] || {f:{}, parent: b.id}) || '').localeCompare(dateJour(joursDe(a)[0] || {f:{}, parent: a.id}) || '')), j = jourActuel();
   return [h('div', { class: 'rang' }, h('h1', {}, 'Sorties'), h('button', { class: 'btn fort', style: 'margin-left:auto', onclick: nouvelleSortie }, 'Nouvelle sortie')),
     j && h('a', { class: 'btn', href: `#/jour/${j.id}` }, `Ouvrir la journée en cours : ${nomSortie(sortieDe(j))}`),
     avisIncomplet(), l.length ? h('ul', { class: 'liste' }, l.map(s => h('li', {}, h('a', { class: 'ligne', href: `#/sortie/${s.id}` }, h('h3', {}, nomSortie(s)), h('p', { class: 'doux' }, [datesSortie(s), lire(s, 'activite')].filter(Boolean).join(', '))))))
-      : S.estComplet() && h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
+      : (S.estComplet() || S.estIgnoree()) && h('p', {}, 'Aucune sortie pour l’instant. Crée la première, ou importe une sauvegarde dans les réglages.'),
     installer && h('button', { class: 'btn', onclick: async () => { const e = installer; installer = null; await e.prompt(); page(); } }, 'Installer sur cet appareil'), blocSauvegarde()];
 }
 function pageSortie(s) {
@@ -392,8 +394,9 @@ S.surEtat((e, err) => { $('.etat').textContent = e === 'ok' ? 'Enregistré' : e 
 S.surChangement(q => { if (q === 'ailleurs' && !document.activeElement?.matches('input,textarea')) page(); else actualiser(); });
 function lancer() { const j = jourActuel(); if (!location.hash && j) history.replaceState(null, '', `#/jour/${j.id}`); page(); }
 const libre = () => !document.activeElement?.matches('input,textarea');
-if (S.demarrer()) lancer(); else setTimeout(() => { if (!main.childElementCount) lancer(); }, 1500);
-S.relireBase().then(change => { if (!main.childElementCount) lancer(); else if (change && libre()) page(); else actualiser(); }, e => { console.error(e); if (!main.childElementCount) lancer(); });
+const complete = S.demarrer(); if (complete) lancer(); else setTimeout(() => { if (!main.childElementCount) lancer(); }, 1500);
+S.relireBase().then(change => { if (main.childElementCount && change && libre()) page(); }, e => console.error(e));
+S.recupererAncienne(actualiser).then(() => { if (!main.childElementCount) lancer(); }, e => { console.error(e); if (!main.childElementCount) lancer(); actualiser(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(reg => {
   const pret = w => { if (w && navigator.serviceWorker.controller) { const b = $('#maj'); b.hidden = false; b.onclick = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('activer'); }; } };
   pret(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') pret(w); }); });

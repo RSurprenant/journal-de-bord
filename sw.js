@@ -1,5 +1,5 @@
 // Toute l'app est copiée sur l'appareil. Changer VERSION à chaque publication.
-const VERSION = '1.4.0', CACHE = `journal-${VERSION}`;
+const VERSION = '1.4.1', CACHE = `journal-${VERSION}`;
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/ui.js', 'js/store.js', 'js/calc.js', 'js/symboles.js', 'js/soleil.js', 'js/magnetisme.js', 'js/pdf.js', 'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'fonts/pdf-400.ttf', 'fonts/pdf-600.ttf', 'fonts/pdf-titre.ttf', 'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' }))))));
