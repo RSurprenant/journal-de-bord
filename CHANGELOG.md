@@ -2,7 +2,12 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.7.1, 26 décembre 2026
+## 1.7.2, 26 décembre 2026
+- La section Randonnée suit la même règle que les autres.
+- Chaque section d'activité peut être retirée. Ses données sont gardées et reviennent si on la rajoute.
+- « Ajouter une section » est maintenant au bas de la journée.
+
+## 1.7.1, 26 décembre 2026 (2990678)
 - La section Ski et neige apparaît seulement selon l'activité, si elle contient des données, ou si on l'ajoute.
 
 ## 1.7.0, 26 décembre 2026 (6ef67e8)
