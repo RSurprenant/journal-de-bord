@@ -2,7 +2,10 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis `node outils/empreintes.mjs <nouvelle version>`.
 
-## 1.3.2, 26 décembre 2026
+## 1.3.3, 26 décembre 2026
+- Lien « Accueil » en haut de chaque page, qui mène directement à la liste des sorties.
+
+## 1.3.2, 26 décembre 2026 (c07e224)
 - Rechargement bloqué sur certains téléphones (cause pas encore confirmée) : la base est libérée avant de quitter la page, redemandée si elle ne répond pas, et l'app relance seule une ouverture neuve après 3 secondes.
 - Chaque frappe est aussi copiée immédiatement : rien n'est perdu même en rechargeant en pleine frappe.
 - Les étapes du démarrage sont notées pour trouver la cause.

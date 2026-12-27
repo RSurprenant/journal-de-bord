@@ -1,7 +1,7 @@
 // Toute l'app est copiée sur l'appareil. À chaque publication : node outils/empreintes.mjs <version>
-const VERSION = '1.3.2', CACHE = `journal-${VERSION}`;
+const VERSION = '1.3.3', CACHE = `journal-${VERSION}`;
 const FICHIERS = {
-  'css/app.css': '56be81b0645c63d5',
+  'css/app.css': 'ebffe3091fadebae',
   'fonts/barlow-condensed-latin-500-normal.woff2': 'dc74cb43163e7bf3',
   'fonts/barlow-condensed-latin-600-normal.woff2': '19ab0af84e88287a',
   'fonts/barlow-latin-400-normal.woff2': '5b20bba5a57065d8',
@@ -12,8 +12,8 @@ const FICHIERS = {
   'icons/icone-192.png': 'ab39c5e01926b730',
   'icons/icone-512.png': 'd3117d64b15d3cf2',
   'icons/icone.svg': 'e993b53dcafc9197',
-  'index.html': '87a035fb851a399d',
-  'js/app.js': '605c06c916c25d16',
+  'index.html': '07ff7c1157eb3223',
+  'js/app.js': '28ceaa816fa6e385',
   'js/calc.js': '7e4f69fd4c9402df',
   'js/magnetisme.js': '24127f6b4d7f1084',
   'js/pdf.js': '9412839bde3be80c',
