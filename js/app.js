@@ -365,7 +365,15 @@ async function verifier(e) {
 
 // ---------- Navigation
 let installer = null, derniere = '', avant = '';
+/** Tant que la base n'a pas répondu, ne jamais montrer une liste vide ni permettre une sauvegarde vide. */
+function attenteDonnees() {
+  viderVivants(); main.className = ''; $('#retour').hidden = true; $('.barre').hidden = true;
+  main.replaceChildren(h('h1', {}, 'Tes sorties ne sont pas encore chargées'), h('p', {}, 'Elles sont toujours sur cet appareil. Une autre copie du Journal de bord, ouverte dans un onglet de Chrome, les retient probablement.'),
+    h('ol', {}, h('li', {}, 'Dans Chrome, ferme tous les onglets du Journal de bord.'), h('li', {}, 'Reviens ici : la page se remplit toute seule.'), h('li', {}, 'Sinon, ferme Chrome et l’app complètement, puis rouvre l’app.')),
+    h('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer'), h('p', { class: 'doux' }, `Bloqué à l’étape : ${S.etape}`));
+}
 function page() {
+  if (!S.estPret()) return attenteDonnees();
   const [, p, id] = location.hash.split('/'), r = id && trouver(id), y = scrollY, meme = derniere === location.hash; if (!meme) avant = derniere; derniere = location.hash;
   const pj = r && !S.estSupprime(r) && { sortie: pageSortie, jour: pageJour, meteo: pageMeteo, note: pageNote, neige: pageNeige, essai: pageEssai }[p], ok = pj && r.type === p && (p === 'sortie' || (S.recs.has(r.parent) && !S.estSupprime(S.recs.get(r.parent))));
   viderVivants(); main.className = ok && p === 'jour' ? 'jour' : '';
@@ -381,8 +389,9 @@ function page() {
 }
 function theme() { const t = stock.get('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'sombre' : 'clair'); document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = t === 'sombre' ? '#22543b' : '#1d4a33'; }
 theme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+setTimeout(() => { if (!S.estPret() && !main.childElementCount) attenteDonnees(); }, 2000);
 addEventListener('hashchange', () => { if (location.hash !== derniere) page(); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (!location.hash.split('/')[1]) page(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S.estPret() && !location.hash.split('/')[1]) page(); });
 // Au retour dans l'app après minuit ou le matin, « aujourd'hui » a changé
 setInterval(() => { if (!document.hidden) actualiser(); }, 60000);
 let jourVu = auj(); document.addEventListener('visibilitychange', () => { if (!document.hidden && jourVu !== auj()) { jourVu = auj(); if (!document.activeElement?.matches('input,textarea')) page(); } });
