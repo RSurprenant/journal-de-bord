@@ -11,7 +11,8 @@ const dire = o => { Object.assign(etat, o); prevenir(); };
 
 // ---------- Ce qui a déjà été envoyé : { uid, curseur: [s, ns], envoye: { id: [empreinte, horodatage] } }
 let memo = null;
-function lireMemo(uid) { try { memo = JSON.parse(lireLS('sync_memo')); } catch {} if (memo?.uid !== uid || !memo.envoye) memo = { uid, curseur: [0, 0], envoye: {} }; }
+function lireMemo(uid) { try { memo = JSON.parse(lireLS('sync_memo')); } catch {} if (memo?.uid !== uid || !memo.envoye) memo = { uid, curseur: [0, 0], envoye: {} };
+  if (memo.types !== S.NB_TYPES) { memo.types = S.NB_TYPES; memo.curseur = [0, 0]; } } // nouveaux types de fiches : relire ce qu'une ancienne version avait ignoré
 const garderMemo = () => ecrireLS('sync_memo', JSON.stringify(memo));
 function empreinte(r) {
   const s = JSON.stringify(Object.keys(r.t).sort().map(k => [k, r.f[k] || '', r.t[k]])); let a = 0xdeadbeef, b = 0x41c6ce57;

@@ -154,3 +154,16 @@ export function tendance(avant, apres, minutes, [stable, rapide]) {
   return a < stable ? '→' : a <= rapide ? (d > 0 ? '↗' : '↘') : d > 0 ? '↑' : '↓';
 }
 export const SEUILS = { temp: [1, 5], pression: [1, 6] };
+
+// ---- Sur l'eau
+/** Courant en km/h : « +2 » aide, « -2 » ralentit. Vide : 0. Sans signe : ambigu. */
+export const parseCourant = t => { const s = String(t || '').trim().replace(/[−–]/, '-'), m = s.match(/^([+-]\d{1,2}(?:[.,]\d+)?|0)\s*(?:km\/h)?$/i); return !s ? 0 : m ? parseFloat(m[1].replace(',', '.')) : null; };
+export function estimerEau({ distance, vitesse, courant = 0, pct = 0 }) {
+  if ([distance, vitesse, courant, pct].some(x => x === null) || vitesse + courant < 0.3) return null; // on n'avance plus : pas d'estimation
+  return Math.max(5, Math.round(distance / 1000 * (1 + pct / 100) / (vitesse + courant) * 60 / 5) * 5);
+}
+/** Portage : 3 trajets = une charge, retour à vide, deuxième charge. La montée du retour est la descente de l'aller. */
+export function estimerPortage({ distance, dplus = 0, dmoins = 0, trajets = 1, ...o }) {
+  if (!Number.isInteger(trajets) || trajets < 1 || trajets > 9 || distance === null || dplus === null || dmoins === null) return null;
+  const a = Math.ceil(trajets / 2), r = trajets - a; return estimer({ ...o, distance: distance * trajets, dplus: dplus * a + dmoins * r, dmoins: dmoins * a + dplus * r });
+}

@@ -88,6 +88,9 @@ dialog.heure[open]{display:grid;gap:10px}dialog::backdrop{background:rgb(8 20 13
 .demi{padding:12px 16px;border:2px solid var(--ruban);border-radius:6px;font-weight:600;font-size:20px}p.alerte{border-radius:6px;font-size:20px}
 .fiche{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px}.fiche li{display:flex;gap:12px;align-items:center;min-height:44px}.fiche .sym{width:32px;height:32px}
 .barre.serre{gap:6px;padding-inline:7px}.barre.serre .btn{padding:4px;font-size:18px}
+.marees{border:1px solid var(--ligne);border-radius:6px;background:var(--page);padding:14px 16px;display:grid;gap:8px}.marees ul{list-style:none;margin:0;padding:0}.marees li{display:grid;grid-template-columns:1fr auto 62px;gap:14px;padding:6px 0;border-bottom:1px solid var(--ligne)}.marees li span:last-child{text-align:right}.marees .suiv{color:var(--calcul);font-weight:600}
+.puces.colonne{display:grid}.puces.colonne .puce{justify-content:flex-start}
+.barre.etages .btn.fort{grid-column:1/-1;min-height:58px}.barre.etages .btn{min-height:54px}.barre.etages>div{display:contents}.barre-haute main{padding-bottom:220px}.barre-haute .toast{bottom:166px}
 /* Segments */
 .seg{border-top:2px solid var(--encre);padding-top:12px;display:grid;gap:12px}
 .seg .grille{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
