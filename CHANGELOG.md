@@ -2,7 +2,12 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis `node outils/empreintes.mjs <nouvelle version>`.
 
-## 1.3.3, 26 décembre 2026
+## 1.3.4, 26 décembre 2026
+- Glisser vers le bas ne recharge plus la page (cause du blocage sur Android toujours inconnue).
+- « Mettre à jour » rouvre l'app au lieu de la recharger.
+- « Copier le diagnostic » et « Tester un rechargement » dans les réglages.
+
+## 1.3.3, 26 décembre 2026 (f00b749)
 - Lien « Accueil » en haut de chaque page, qui mène directement à la liste des sorties.
 
 ## 1.3.2, 26 décembre 2026 (c07e224)

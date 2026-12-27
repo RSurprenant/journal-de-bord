@@ -7,6 +7,8 @@
 :root[data-theme=sombre]{color-scheme:dark;--papier:#0d1a14;--page:#14251c;--ligne:#3a5546;--encre:#e6f0e4;--doux:#a9bdae;--calcul:#8cc1ff;--ruban:#ff8a5e;--sur-ruban:#2a0d02;--foret:#22543b;--sur-foret:#eaf5e8;--champ:#0a1510}
 [hidden]{display:none!important}
 *,::before,::after{box-sizing:border-box}
+/* Pas de rechargement en glissant vers le bas : tout est déjà enregistré, et un geste accidentel ferait perdre la page. */
+html,body{overscroll-behavior-y:contain}
 html{scroll-padding:76px 0 120px}
 body{margin:0;background:var(--papier);color:var(--encre);font:400 18px/1.45 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-wrap:break-word}
 h1,h2,h3,p{margin:0}h1,h2,h3,summary{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.15}
