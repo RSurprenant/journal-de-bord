@@ -1,7 +1,7 @@
 // Données : une fiche = { id, type, parent, f:{champ:texte}, t:{champ:horodatage}, h:[versions remplacées] }.
 // Chaque champ a son horodatage : l'import (et plus tard la synchro) fusionne champ par champ.
 export const recs = new Map();
-const TYPES = new Set(['sortie', 'jour', 'segment', 'meteo', 'note', 'neige', 'essai']);
+const TYPES = new Set(['sortie', 'jour', 'segment', 'meteo', 'note', 'neige', 'essai', 'mer', 'rapide', 'portage']);
 let db, ecoute = () => {}, etatEcoute = () => {};
 export const surChangement = f => { ecoute = f; };
 export const surEtat = f => { etatEcoute = f; };
@@ -113,6 +113,7 @@ export function ecrireChamp(r, k, v) {
   r.f[k] = v; r.t[k] = Math.max(Date.now(), (r.t[k] || 0) + 1);
   enregistrer(r); ecoute('champ');
 }
+export const NB_TYPES = TYPES.size;
 export const lire = (r, k) => (r && r.f[k]) || '';
 export const vide = r => !Object.entries(r.f).some(([k, v]) => v && !k.startsWith('_') && k !== 'ordre');
 export const supprimer = r => ecrireChamp(r, '_supprime', '1');
@@ -140,7 +141,7 @@ function fusionner(d, garder) {
   }
   return { neuf: 0, maj, versions };
 }
-export const exporter = () => JSON.stringify({ format: 'journal-de-bord', version: 2, date: new Date().toISOString(), fiches: [...recs.values()] }, null, 1);
+export const exporter = () => JSON.stringify({ format: 'journal-de-bord', version: 3, date: new Date().toISOString(), fiches: [...recs.values()] }, null, 1);
 
 /** Copie propre d'une fiche venue d'ailleurs (sauvegarde ou synchro). */
 export function nettoyer(x) {
@@ -159,7 +160,7 @@ export const annoncer = () => ecoute('ailleurs');
 export function importer(texte) {
   let j; try { j = JSON.parse(texte); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   if (j?.format !== 'journal-de-bord' || !Array.isArray(j.fiches)) throw new Error('Ce fichier ne vient pas du Journal de bord.');
-  if (j.version > 2) throw new Error('Cette sauvegarde vient d’une version plus récente de l’app. Mets l’app à jour, puis réessaie.');
+  if (j.version > 3) throw new Error('Cette sauvegarde vient d’une version plus récente de l’app. Mets l’app à jour, puis réessaie.');
   const propres = j.fiches.map(nettoyer);
   const bilan = { neuf: 0, maj: 0, versions: 0 };
   for (const r of propres) { const b = fusionner(r, true); for (const k in bilan) bilan[k] += b[k]; attente.add(r.id); ecrireLocal(recs.get(r.id)); }

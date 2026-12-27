@@ -2,7 +2,14 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.6.0, 26 décembre 2026
+## 1.7.0, 26 décembre 2026
+- Section Mer : observations, marées téléchargées (Service hydrographique du Canada), phase de la lune, courants.
+- Section Rivière et lac : rapides, portages, débit écrit à la main.
+- Limites de vent et de vagues du groupe, échappatoires, vêtements.
+- Temps estimé sur l'eau avec courant, et en portage avec plusieurs trajets.
+- Sauvegardes au format 3.
+
+## 1.6.0, 26 décembre 2026 (446babd)
 - Import d'un tracé GPX ou CalTopo (GeoJSON) : segments, distances, dénivelés, azimuts magnétiques et coordonnées UTM, avec aperçu et choix des points.
 
 ## 1.5.0, 26 décembre 2026 (1fe930c)

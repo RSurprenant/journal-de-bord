@@ -14,7 +14,7 @@ export async function creerPdf(jours, titre) {
   const [N, B, C] = await Promise.all(polices.map(p => doc.embedFont(p)));
   const enc = rgb(.07, .13, .1), dx = rgb(.33, .42, .36), li = rgb(.66, .73, .66), ble = rgb(.06, .33, .61), fo = rgb(.11, .29, .2), fd = rgb(.92, .955, .91);
   doc.setTitle(titre); doc.setLanguage('fr-CA'); doc.setCreator('Journal de bord');
-  const connus = new Set(N.getCharacterSet()); let rempl = 0, page, y, jour, repete = null;
+  /* ³ et œ sont dans la police */ const connus = new Set(N.getCharacterSet()); let rempl = 0, page, y, jour, repete = null;
   const net = s => [...String(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\t\u202f\u2007\u2009]/g, ' ').replace(/[\ufe0f\u200b-\u200d\u2060]/g, '').replace(/′/g, '’').replace(/″/g, '”')]
     .map(c => (c === '\n' || FLECHES[c] || connus.has(c.codePointAt(0)) ? c : (rempl++, '?'))).join('');
   const lc = new Map(), larg = (s, f, t) => { let w = 0; for (const c of s) { const k = c + (f === N ? 0 : f === B ? 1 : 2); if (!lc.has(k)) lc.set(k, FLECHES[c] ? 1 : f.widthOfTextAtSize(c, 100) / 100); w += lc.get(k); } return w * t; };
@@ -111,9 +111,19 @@ export async function creerPdf(jours, titre) {
     rangee([etq(1, 'Prévision météo : bulletin quotidien', V.bulletin, { min: 3 }), etq(1, 'Prévision météo : interprétation terrain', V.interpretation, { min: 3 })]);
     if (J.autresReleves.length) { y -= 6; titreSec('Autres relevés', 50); for (const r of J.autresReleves) rangee([etq(1.6, '', r.quand), etq(7, '', r.t)]); }
 
+    if (J.rando) {
     y -= 6; titreSec('Données spécifiques à l’activité', 230);
     rangee([etq(2, 'Nom et numéro des sentiers', V.sentiers), etq(1, 'Dénivelé total', t.deniv), etq(1, 'Degré de pente', V.pente)]);
     rangee([etq(1, 'État du sentier', V.etatSentier, { min: 2 }), etq(1, 'Autres données', V.autres, { min: 2 })]);
+    }
+    if (J.mer || J.riviere) {
+      y -= 6; titreSec(J.mer && J.riviere ? 'Sur l’eau' : J.mer ? 'Mer' : 'Rivière et lac', J.rando ? 150 : 260);
+      rangee([etq(1.4, 'Embarcations', V.embarcations), etq(1.3, 'Mise à l’eau', V.miseEau), etq(1.3, 'Sortie de l’eau', V.sortieEau), etq(1, 'Température de l’eau', J.unites(v(V.eauTemp).t, '°C'))]);
+      if (J.mer) { rangee([etq(1, 'Type de plan d’eau', V.planEau), etq(1, 'Courants prévus', V.courants), etq(1, 'Prévisions de surf ou de houle', V.surf)]); rangee([etq(2, 'Marées (heures et hauteurs)', V.marees), etq(1, 'Phase de la lune', V.lune), etq(1, 'Bouées et aides à la navigation', V.bouees)]); }
+      if (J.riviere) rangee([etq(1, 'Débit (m³/s)', V.debit), etq(1.6, 'Station et heure du relevé', V.debitSource), etq(1.2, 'Niveau de l’eau', V.niveau), etq(1, 'Pente (m/km)', V.penteRiviere), etq(1, 'Glace (cm)', V.glace)]);
+      for (const n of J.eaux) rangee([etq(1, '', n.quand), etq(7, '', n.t)]);
+      rangee([etq(1, 'Vent maximum du groupe', { t: J.unites(v(V.limiteVent).t, 'km/h'), a: v(V.limiteVent).a }), etq(1, 'Vagues maximum du groupe', { t: J.unites(v(V.limiteVagues).t, 'm'), a: v(V.limiteVagues).a }), etq(2, 'Vêtements pour l’eau', V.vetements)]); rangee([etq(1, 'Échappatoires sur le trajet', V.echappatoires)]);
+    }
     if (J.ski) {
       y -= 6; titreSec('Ski et neige', 150);
       rangee([etq(3, 'Bulletin d’avalanche', V.avBulletin), etq(1, 'Heure de demi-tour', V.demiTour)]); rangee([etq(1, 'Danger, zone alpine', V.dangerAlpin), etq(1, 'Danger, limite forestière', V.dangerLimite), etq(1, 'Danger, sous la limite', V.dangerForet)]);
