@@ -7,34 +7,46 @@ const canal = 'BroadcastChannel' in self ? new BroadcastChannel('journal') : nul
 export const surChangement = f => { ecoute = f; };
 export const surEtat = f => { etatEcoute = f; };
 
-export function ouvrir() {
-  return new Promise((ok, ko) => {
+// Une app cachée ne garde jamais la base : un vieil onglet mis en veille par Android bloquerait toutes les autres copies.
+let ouverture = null, pret = false;
+export const estPret = () => pret;
+export let etape = 'démarrage';
+function connexion() {
+  if (db) return Promise.resolve(db);
+  etape = 'ouverture de la base';
+  return ouverture ??= new Promise((ok, ko) => {
     const r = indexedDB.open('journal-de-bord', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('fiches', { keyPath: 'id' });
     r.onerror = () => ko(r.error);
-    r.onsuccess = () => {
-      db = r.result;
-      db.onversionchange = () => db.close();
-      const q = db.transaction('fiches').objectStore('fiches').getAll();
-      q.onsuccess = () => { q.result.forEach(x => recs.set(x.id, x)); ok(); };
-      q.onerror = () => ko(q.error);
-    };
-  });
+    r.onsuccess = () => { const b = r.result; b.onversionchange = () => { b.close(); if (db === b) db = null; }; b.onclose = () => { if (db === b) db = null; }; ok(b); };
+  }).then(b => { ouverture = null; return db = b; }, e => { ouverture = null; throw e; });
 }
+/** Lit la base et la fusionne avec ce qui est en mémoire (une autre copie a pu écrire entre-temps). */
+export async function ouvrir() {
+  const b = await connexion(); etape = 'lecture des sorties';
+  await new Promise((ok, ko) => {
+    const q = b.transaction('fiches').objectStore('fiches').getAll();
+    q.onsuccess = () => { q.result.forEach(x => fusionner(x, false)); ok(); }; q.onerror = () => ko(q.error);
+  });
+  pret = true; etape = 'prêt';
+}
+function liberer() { if (document.hidden && db && pret && !enCours && !attente.size) { db.close(); db = null; } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) liberer(); else if (pret && !db) ouvrir().then(() => ecoute('ailleurs'), () => {}); });
 // Écriture à chaque frappe ; les frappes arrivées pendant une écriture partent ensemble dans la suivante.
 let attente = new Set(), enCours = false;
-function ecrire() {
+async function ecrire() {
   if (enCours || !attente.size) return;
   const lot = [...attente]; attente = new Set(); enCours = true; etatEcoute('cours');
   const echec = e => { lot.forEach(id => attente.add(id)); enCours = false; etatEcoute('erreur', e); setTimeout(ecrire, 3000); };
   try {
-    const tx = db.transaction('fiches', 'readwrite', { durability: 'strict' }), s = tx.objectStore('fiches');
+    const b = db || await connexion(), tx = b.transaction('fiches', 'readwrite', { durability: 'strict' }), s = tx.objectStore('fiches');
     lot.forEach(id => s.put(recs.get(id)));
-    tx.oncomplete = () => { enCours = false; canal?.postMessage(lot); attente.size ? ecrire() : etatEcoute('ok'); };
+    tx.oncomplete = () => { enCours = false; canal?.postMessage(lot); if (attente.size) ecrire(); else { etatEcoute('ok'); liberer(); } };
     tx.onabort = () => echec(tx.error);
-  } catch (e) { echec(e); }
+  } catch (e) { if (e?.name === 'InvalidStateError') db = null; echec(e); }
 }
 canal && (canal.onmessage = ({ data }) => {
+  if (!db || !pret) return; // relue au retour à l'écran
   const s = db.transaction('fiches').objectStore('fiches');
   data.forEach(id => { s.get(id).onsuccess = e => { const x = e.target.result; if (x) { fusionner(x, false); ecoute('ailleurs'); } }; });
 });

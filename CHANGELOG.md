@@ -2,7 +2,12 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.3.5, 26 décembre 2026
+## 1.3.6, 26 décembre 2026
+- Corrigé : page verte avec seulement « Réglages ». Une autre copie de l'app (vieil onglet en veille) retenait la base de données, et l'app attendait sans fin.
+- Une copie cachée libère maintenant la base, et relit les données à son retour à l'écran.
+- Si les données tardent, l'app l'explique au lieu d'afficher une page vide ou une liste faussement vide.
+
+## 1.3.5, 26 décembre 2026 (0ca3d71)
 - Retour à la version 1.3.0, à la demande de Raoul. Les changements 1.3.1 à 1.3.4 sont retirés (ils restent dans l'historique).
 - Seul ajout : glisser vers le bas ne recharge plus la page.
 
