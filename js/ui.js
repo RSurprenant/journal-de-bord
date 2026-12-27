@@ -50,7 +50,7 @@ export function champ(r, k, label, o = {}) {
     if (o.symboles) sym.replaceChildren(...o.symboles(v).map(svg));
   });
   if (o.puces) {
-    const groupe = (l, titre) => { const b = h('div', { class: 'puces', role: 'group', 'aria-label': titre || label }, l.map(([v, t, s]) => puce(r, k, v, t, s, o.mode, ecrire))); return titre ? h('details', { class: 'choix' }, h('summary', {}, titre), b) : b; };
+    const groupe = (l, titre) => { const b = h('div', { class: `puces ${o.disposition || ''}`, role: 'group', 'aria-label': titre || label }, l.map(([v, t, s]) => puce(r, k, v, t, s, o.mode, ecrire))); return titre ? h('details', { class: 'choix' }, h('summary', {}, titre), b) : b; };
     bloc.append(...(Array.isArray(o.puces) ? [groupe(o.puces)] : Object.entries(o.puces).map(([t, l]) => groupe(l, t))));
   }
   return bloc;
@@ -103,7 +103,17 @@ export function toast(txt, annuler, autre) {
 const ouverts = JSON.parse(sessionStorage.getItem('ouverts') || '{}');
 export function section(cle, titre, defaut, ...contenu) {
   const d = h('details', { class: 'sec', id: cle, open: ouverts[cle] ?? defaut }, h('summary', {}, titre), h('div', { class: 'contenu' }, contenu));
-  d.addEventListener('toggle', () => { ouverts[cle] = d.open; try { sessionStorage.setItem('ouverts', JSON.stringify(ouverts)); } catch {} });
+  return retenir(d, cle);
+}
+/** Retient ce que la personne ouvre ou ferme. L'état par défaut n'est pas retenu : il doit suivre la journée. */
+function retenir(d, cle) {
+  let connu = d.open;
+  d.addEventListener('toggle', () => { if (d.open === connu) return; connu = ouverts[cle] = d.open; try { sessionStorage.setItem('ouverts', JSON.stringify(ouverts)); } catch {} });
   return d;
 }
-export function montrer(id) { const e = document.getElementById(id); if (!e) return; const s = e.closest('details.sec'); if (s) s.open = true; e.scrollIntoView({ block: 'start' }); }
+/** Bloc repliable avec un résumé toujours à jour. resume() renvoie [titre, détail]. */
+export function repli(cle, classe, resume, ...contenu) {
+  return retenir(h('details', { class: `repli ${classe}`, id: cle, open: !!ouverts[cle] }, h('summary', {}, vivant(() => { const [t, d] = resume(); return h('span', {}, h('b', {}, t), d && h('small', {}, d)); })), h('div', { class: 'dedans' }, contenu)), cle);
+}
+export const plier = (cle, ouvert) => { ouverts[cle] = ouvert; };
+export function montrer(id) { const e = document.getElementById(id); if (!e) return; for (let s = e.closest('details'); s; s = s.parentElement.closest('details')) s.open = true; e.scrollIntoView({ block: 'start' }); }

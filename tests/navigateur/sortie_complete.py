@@ -40,7 +40,7 @@ async def m():
     dn=g.locator('details[id$=-diner]'); await dn.evaluate('e=>e.open=true'); await dn.get_by_label('Début',exact=True).fill('11 45'); await dn.get_by_label('Fin',exact=True).fill('12h30')
     # meteo
     await T(3,12,15); await g.locator('.barre').get_by_text('Météo').click()
-    await f('Température (°C)').fill('11-12, ça monte'); await g.get_by_role('button',name='↗ Hausse lente').first.click(); await g.get_by_role('button',name='4/8 5/10').click()
+    await f('Température (°C)').fill('11-12, ça monte'); await g.locator('.suite > summary').click(); await g.get_by_role('button',name='↗ Hausse lente').first.click(); await g.get_by_role('button',name='4/8 5/10').click()
     await g.get_by_text('Types de nuages').click(); await g.get_by_role('button',name='Stratocumulus').click(); await g.get_by_role('button',name='Cirrus',exact=True).click()
     await f('Force du vent (km/h)').fill('15'); await g.get_by_role('button',name='SO',exact=True).click(); await f('Pression (hPa)').fill('996')
     for t in ['Neige','Pluie','Bruine, verglas, averses, grêle','Brouillard, orage, poudrerie']: await g.locator('summary',has_text=t).first.click()
@@ -48,6 +48,7 @@ async def m():
     ck('texte libre gardé',await f('Température (°C)').input_value()=='11-12, ça monte'); ck('ajout nuages',await f('Nuages').input_value()=='Stratocumulus, Cirrus')
     await g.get_by_role('link',name='Terminé').click()
     await T(3,14,0); await g.wait_for_timeout(50); await g.locator('.barre .fort').click(); await T(3,15,45); await g.wait_for_timeout(50); await g.locator('.barre .fort').click(); await g.wait_for_timeout(150)
+    await g.locator('details[id$=-iti]').evaluate('e=>e.open=true')
     t=(await g.locator('.totaux').inner_text()); ck('réel 5 h 30','5 h 30' in t,t)
     await f('Distance parcourue (km)').fill('10,2'); await g.wait_for_timeout(80)
     ck('vitesse 1,85',await f('Vitesse moyenne de déplacement (km/h)').get_attribute('placeholder')=='1,85'); ck('globale 1,63',await f('Vitesse globale, arrêts compris (km/h)').get_attribute('placeholder')=='1,63',await f('Vitesse globale, arrêts compris (km/h)').get_attribute('placeholder'))
@@ -82,6 +83,7 @@ async def m():
     await k.goto(U+'#/'); await k.get_by_role('link',name='Monts Groulx').click(); await k.get_by_role('link',name='Jour 1').click(); await k.wait_for_timeout(200); await k.locator('details[id$=-iti]').evaluate('e=>e.open=true'); await k.locator('.toast button').last.click(); await k.screenshot(path=SH+'4.png'); ck('ordi pas de débordement',await k.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)
     ck('jour passé: 2 boutons',await k.locator('.barre .btn').count()==2)
     # conflit : modif récente ici, import plus ancien
+    await k.locator('details').evaluate_all('l=>l.forEach(e=>e.open=true)')
     await k.locator('.seg input').first.fill('Lac du Castor'); await k.goto(U+'#/reglages'); await k.locator('input[type=file]').set_input_files('/tmp/s.json'); await k.wait_for_timeout(300)
     ck('version gardée',await k.get_by_text('Nom : Lac Castor').count()==1); ck('actuel gagne',await k.get_by_text('Actuel : Lac du Castor').count()==1)
     await k.get_by_role('button',name='Reprendre').first.click(); await k.wait_for_timeout(100); ck('reprise réversible',await k.get_by_text('Nom : Lac du Castor').count()==1)

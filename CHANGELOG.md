@@ -2,7 +2,18 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.7.2, 26 décembre 2026
+## 1.8.0, 27 décembre 2026
+Revue de l'interface.
+- Texte agrandi à 200 % : les boutons du bas passent sur deux rangs et l'en-tête ne déborde plus.
+- Ordinateur : la barre de saisie rapide est sous la colonne de gauche et ne cache plus le formulaire.
+- Téléphone couché : la barre passe sur le côté, le prochain point reste visible.
+- Relevé météo : température, ciel, vent et pression d'abord, le reste replié avec un résumé. « Terminé » reste toujours visible dans toutes les fiches.
+- Itinéraire : chaque segment tient sur une ligne et s'ouvre au toucher.
+- Les sections ouvertes suivent ce qui est déjà noté, pas seulement l'heure.
+- Page d'une sortie : les jours d'abord. Accueil : la journée en cours est le bouton principal.
+- Flèches pour changer de jour, « Aucun point prévu » plus discret, unités qui ne se séparent plus de leur nombre, pas de « Sauvegarder » sans sortie.
+
+## 1.7.2, 26 décembre 2026 (6383c3b)
 - La section Randonnée suit la même règle que les autres.
 - Chaque section d'activité peut être retirée. Ses données sont gardées et reviennent si on la rajoute.
 - « Ajouter une section » est maintenant au bas de la journée.
