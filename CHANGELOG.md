@@ -2,7 +2,17 @@
 
 Une version publiée par ligne, avec son commit. Pour revenir en arrière : `git revert`, puis augmenter `VERSION` dans `sw.js`.
 
-## 1.8.0, 27 décembre 2026
+## 2.0.0, 28 décembre 2026
+Nouvelle interface d'une journée, thème Forêt. Le format des données ne change pas.
+- Trois onglets : Plan, En route, Bilan. L'app ouvre celui qui convient au moment.
+- En route : la ligne du jour, à l'échelle du temps. Trait plein pour ce qui est fait, tirets pour ce qui reste, demi-tour, coucher du soleil et nuit. Un point sans heure calculable n'y est pas placé.
+- Plan : l'itinéraire sur le même ruban, avec les heures attendues. Chaque section fermée montre ce qu'elle contient.
+- Bilan : prévu et réel sur une bande. Sur ordinateur, cette bande est en haut et les trois volets sont visibles.
+- Relevé météo : rose des vents, relevé précédent à côté des champs, boutons + et - pour la température.
+- L'heure de demi-tour est dans l'itinéraire, pour toutes les activités, et dans le PDF même sans ski.
+- Calculs de la ligne dans `js/ligne.js`, testés à part.
+
+## 1.8.0, 27 décembre 2026 (560055c)
 Revue de l'interface.
 - Texte agrandi à 200 % : les boutons du bas passent sur deux rangs et l'en-tête ne déborde plus.
 - Ordinateur : la barre de saisie rapide est sous la colonne de gauche et ne cache plus le formulaire.

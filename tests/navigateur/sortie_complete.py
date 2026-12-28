@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/sortie_complete.py (demande playwright et poppler-utils)
+import _volets
 import os,tempfile; R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); SH=tempfile.mkdtemp()+'/'
 import asyncio, subprocess, json, datetime as dt, sys
 from playwright.async_api import async_playwright as P
@@ -57,7 +58,7 @@ async def m():
     await T(4,2,0); await g.goto(U); await g.wait_for_timeout(300); await g.get_by_text('Ouvrir la journée').count()
     ck('ouvre le jour 2',await g.get_by_role('heading',name='Jour 2 de 2').count()==1)
     await g.locator('.barre').get_by_text('Météo').click(); await f('Température (°C)').fill('3'); ck('période nuit',await g.get_by_text('Nuit, dimanche 4 octobre 2026').count()==1); await g.get_by_role('link',name='Terminé').click()
-    await g.wait_for_timeout(200); ck('nuit sur jour 1',await g.get_by_role('heading',name='Jour 1 de 2').count()==1); ck('dernier du fil','nuit' in (await g.locator('.fil li').last.inner_text()))
+    await g.wait_for_timeout(200); ck('nuit sur jour 1',await g.get_by_role('heading',name='Jour 1 de 2').count()==1); ck('dernier du fil','nuit' in (await g.locator('.fil li').last.text_content()))
     await T(4,8,0); await g.goto(U+'#/'); await g.reload(); await g.goto(U); await g.wait_for_timeout(300)
     # brouillon vide non gardé
     n0=await g.evaluate("new Promise(r=>{const q=indexedDB.open('journal-de-bord-2');q.onsuccess=()=>{q.result.transaction('fiches').objectStore('fiches').count().onsuccess=e=>r(e.target.result)}})")
@@ -70,7 +71,7 @@ async def m():
     await g.wait_for_timeout(60); await g.close()  # coupure brutale
     g=await cx.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
     await g.clock.set_system_time(dt.datetime(2026,10,4,12,5,tzinfo=dt.timezone.utc)); await g.goto(U); await g.wait_for_timeout(400)
-    ck('rien perdu',await g.get_by_text('Dernier mot avant la panne').count()==1)
+    ck('rien perdu',await g.locator('.fil').get_by_text('Dernier mot avant la panne').count()==1)
     ck('départ repris veille',await g.get_by_label('Point de départ',exact=True).get_attribute('placeholder')=='Lac Quintin')
     await g.get_by_role('link',name='Jour précédent').click(); await g.screenshot(path=SH+'2.png'); await g.screenshot(path=SH+'2f.png',full_page=True)
     ov=await g.evaluate('document.documentElement.scrollWidth-innerWidth'); ck('pas de débordement',ov<=0,ov)

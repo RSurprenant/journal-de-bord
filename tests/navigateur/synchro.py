@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/synchro.py (demande playwright). Simule le serveur Firestore ; le vrai module Firebase est utilisé.
+import _volets
 import asyncio,subprocess,os,sys,json,time,datetime as dt
 from playwright.async_api import async_playwright as P
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); srv=subprocess.Popen(['python3','-m','http.server','8150','-d',R],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL); U='http://localhost:8150/'; bad=[]
@@ -55,7 +56,7 @@ async def m():
     await tel.locator('.barre').get_by_text('Note',exact=True).click(); await tel.keyboard.type('Écrit avant la connexion'); await tel.get_by_role('link',name='Terminé').click()
     await tel.evaluate(CONN); await tel.reload(); await tel.wait_for_timeout(4000); ck('envoi automatique après connexion',len(D)==3,len(D))
     c2,ordi=await appareil(True); await ordi.evaluate(CONN); await ordi.reload(); await ordi.wait_for_timeout(3500); await ordi.evaluate("location.hash='#/'"); await ordi.wait_for_timeout(200); ck('ordinateur : sortie reçue',await ordi.locator('.liste').get_by_role('link',name='Mont Albert').count()==1); ck('état affiché',await ordi.get_by_text('Synchronisé aujourd').count()==1)
-    await ordi.evaluate(f"location.hash='{J}'"); await ordi.wait_for_timeout(200); ck('note reçue',await ordi.get_by_text('Écrit avant la connexion').count()==1)
+    await ordi.evaluate(f"location.hash='{J}'"); await ordi.wait_for_timeout(200); ck('note reçue',await ordi.locator('.fil').get_by_text('Écrit avant la connexion').count()==1)
     # hors ligne sur le téléphone, planification sur l'ordinateur : champs différents, puis même champ
     await c1.set_offline(True); await tel.evaluate(f"location.hash='{J}'"); await tel.wait_for_timeout(150)
     for g in (tel,ordi): await g.locator('details.sec').evaluate_all('l=>l.forEach(e=>e.open=true)')
@@ -77,7 +78,7 @@ async def m():
     # pannes
     for mode,txt in (('refus','refuse ce compte'),('panne','')):
       MODE['m']=mode; await sync(tel); await tel.evaluate("location.hash='#/reglages'"); await tel.wait_for_timeout(300); t=await tel.locator('main').inner_text(); ck(f'{mode} : expliqué',(txt or 'reprendra') in t or 'réessaiera' in t,t[:500])
-    MODE['m']='muet'; await tel.reload(); await tel.wait_for_timeout(2500); await tel.evaluate(f"location.hash='{J}'"); await tel.wait_for_timeout(200); ck('Firebase muet : l’app marche',await tel.get_by_text('Je tape encore').count()==1); MODE['m']='ok'
+    MODE['m']='muet'; await tel.reload(); await tel.wait_for_timeout(2500); await tel.evaluate(f"location.hash='{J}'"); await tel.wait_for_timeout(200); ck('Firebase muet : l’app marche',await tel.locator('.fil').get_by_text('Je tape encore').count()==1); MODE['m']='ok'
     # beaucoup de fiches : pagination
     await ordi.evaluate("(async()=>{const S=await import('/js/store.js');for(let i=0;i<450;i++)S.enregistrer(S.creer('note','JJ',{texte:'n'+i}))})()"); await ordi.wait_for_timeout(300); await sync(ordi); await ordi.wait_for_timeout(9000); ck('450 fiches envoyées',len(D)>=454,len(D)); await tel.reload(); await tel.wait_for_timeout(6000); n=await tel.evaluate("import('/js/store.js').then(S=>[...S.recs.values()].filter(r=>r.parent==='JJ').length)"); ck('450 fiches reçues',n==450,n)
     # déconnexion

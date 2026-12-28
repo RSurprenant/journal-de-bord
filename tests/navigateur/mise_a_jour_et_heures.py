@@ -1,5 +1,6 @@
 # Prépare d'abord une ancienne version : rm -rf /tmp/site && mkdir /tmp/site && git archive 9d7babb | tar x -C /tmp/site
 # Lancer depuis n'importe où : python3 tests/navigateur/mise_a_jour_et_heures.py (demande playwright et poppler-utils)
+import _volets
 import os,tempfile; R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); SH=tempfile.mkdtemp()+'/'
 import asyncio,subprocess,shutil,datetime as dt
 from playwright.async_api import async_playwright as P
@@ -19,7 +20,7 @@ async def m():
     subprocess.run('cp -r '+R+'/{index.html,sw.js,css,js,vendor,fonts} /tmp/site/',shell=True,executable='/bin/bash')
     await g.reload(); await w(4000); ck('bouton mise à jour',await g.locator('#maj').is_visible()); await g.locator('#maj').click(); await w(1200)
     ck('données gardées',await g.get_by_text('Forillon').count()>0 and await g.locator('input').evaluate_all("l=>l.some(e=>e.value==='Test gardé')"))
-    t=await g.locator('.haut').inner_text(); ck('soleil en haut','Lever du soleil 7 h' in t and 'coucher 15 h' in t,t); print(t.replace('\n',' | '))
+    t=await g.locator('.haut').inner_text()+' '+await g.locator('.titre').inner_text(); ck('soleil en haut','Lever du soleil 7 h' in t and 'coucher 15 h' in t,t); print(t.replace('\n',' | '))
     # pickers heure
     await g.locator('details[id$=-matin]').evaluate('e=>e.open=true')
     B=lambda n,i=0:g.get_by_role('button',name=n,exact=True).nth(i)

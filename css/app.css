@@ -3,8 +3,8 @@
 @font-face{font-family:"Barlow Condensed";src:url(../fonts/barlow-condensed-latin-500-normal.woff2);font-weight:500;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(../fonts/barlow-condensed-latin-600-normal.woff2);font-weight:600;font-display:swap}
 /* Papier de carnet imperméable, encre, bleu hydro des cartes pour les valeurs calculées, ruban de balisage pour l'action */
-:root{color-scheme:light;--papier:#dfe9dc;--page:#f3f8f1;--ligne:#a9bda6;--encre:#16261d;--doux:#48594d;--calcul:#10539b;--ruban:#c5320f;--sur-ruban:#fff;--foret:#1d4a33;--sur-foret:#f0f7ee;--champ:#fff}
-:root[data-theme=sombre]{color-scheme:dark;--papier:#0d1a14;--page:#14251c;--ligne:#3a5546;--encre:#e6f0e4;--doux:#a9bdae;--calcul:#8cc1ff;--ruban:#ff8a5e;--sur-ruban:#2a0d02;--foret:#22543b;--sur-foret:#eaf5e8;--champ:#0a1510}
+:root{color-scheme:light;--papier:#f7fbf5;--page:#f7fbf5;--brume:#dfe9dc;--soir:#a3bdb4;--nuit:#12241a;--ligne:#a9bda6;--encre:#16261d;--doux:#48594d;--calcul:#10539b;--ruban:#c5320f;--sur-ruban:#fff;--foret:#1d4a33;--sur-foret:#f0f7ee;--champ:#fff}
+:root[data-theme=sombre]{color-scheme:dark;--papier:#0d1a14;--page:#14251c;--brume:#1a3125;--soir:#2f4a48;--nuit:#040a07;--ligne:#3a5546;--encre:#e6f0e4;--doux:#a9bdae;--calcul:#8cc1ff;--ruban:#ff8a5e;--sur-ruban:#2a0d02;--foret:#22543b;--sur-foret:#eaf5e8;--champ:#0a1510}
 [hidden]{display:none!important}
 *,::before,::after{box-sizing:border-box}
 html,body{overscroll-behavior-y:contain}
@@ -32,28 +32,53 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px calc(var(--bas,0px) + 56px
 .liste{list-style:none;margin:0;padding:0;border-top:2px solid var(--encre)}
 .liste>li{border-bottom:1px solid var(--ligne)}
 .liste a.ligne{display:block;padding:14px 4px;text-decoration:none}.liste a.ligne:hover h3{text-decoration:underline}
-/* Prochain point */
-.prochain{background:var(--foret);color:var(--sur-foret);padding:16px;border-radius:6px;display:grid;gap:8px}
-.prochain h2{font-size:32px}.prochain dl{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0}.prochain dl div{display:flex;gap:7px;align-items:baseline}
-.prochain dt{font-size:16px;opacity:.85}.prochain dd{margin:0;font-weight:600;font-size:20px}
-.prochain .btn{justify-self:start;color:var(--encre)}
-/* Fil de la journée : une ligne de sentier */
-.fil{list-style:none;margin:0;padding:0}
-.fil li{display:grid;grid-template-columns:78px 1fr;gap:30px;position:relative}
-.fil li::before{content:"";position:absolute;left:88px;top:0;bottom:0;border-left:3px dashed var(--ligne)}
-.fil li::after{content:"";position:absolute;left:82px;top:19px;width:15px;height:15px;border-radius:50%;background:var(--papier);border:3px solid var(--foret)}
-:root[data-theme=sombre] .fil li::after{border-color:var(--doux)}
-.fil li.point::after{background:var(--ruban);border-color:var(--ruban)}
-.fil time{text-align:right;padding-top:13px;font-family:"Barlow Condensed";font-weight:600;font-size:20px;white-space:nowrap}
-.fil .corps{padding:12px 0 14px;text-decoration:none;display:block;min-width:0;white-space:pre-line}a.corps:hover{text-decoration:underline}
-.fil .corps small{display:block;color:var(--doux);font-size:16px}
+/* Blocs repliables : segments, suite du relevé météo */
+.repli{border-top:2px solid var(--encre)}.repli>summary{list-style:none;cursor:pointer;min-height:58px;padding:10px 0;display:flex;gap:12px;align-items:center;font:400 18px/1.35 Barlow,sans-serif}
+.repli>summary b{font:600 21px/1.2 "Barlow Condensed",sans-serif;display:block}.repli>summary small{display:block;font-size:16px;color:var(--doux)}
+.repli>summary::after{content:"";margin:0 4px 0 auto;width:9px;height:9px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg);flex:none}.repli[open]>summary::after{transform:rotate(225deg)}
+.repli>.dedans{display:grid;gap:14px;padding:4px 0 18px}.contenu>.repli+.repli{margin-top:-18px}.suite{border-bottom:2px solid var(--encre)}
+/* Une journée : bandeau, trois volets */
+.jour{gap:0;padding-top:0}.haut{margin:0 -16px;background:var(--foret);color:var(--sur-foret);padding:0 8px}
+.jours{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center;min-height:56px}.jours h1{font-size:23px}.jours p{font-size:15px}.jours .ico{border-color:transparent;background:none;min-height:52px}.jours .vide{visibility:hidden}
+.onglets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:2px}
+.onglets button{min-height:48px;padding:4px;border:0;border-radius:6px 6px 0 0;background:none;color:inherit;font-size:18px;cursor:pointer}.onglets [aria-selected=true]{background:var(--papier);color:var(--encre);font-weight:600}[data-onglet=route] .onglets [aria-selected=true]{background:var(--brume)}
+.onglets :focus-visible,.jours :focus-visible{outline-color:var(--sur-foret);outline-offset:-4px}
+.volet{min-width:0;display:none;gap:16px;align-content:start}[data-onglet=plan] .plan,[data-onglet=route] .route,[data-onglet=bilan] .bilan{display:grid}
+.plan,.bilan{padding-top:18px}.bilan{gap:20px}.plan{gap:0}.plan>.titre{padding-bottom:14px}.titre h2{font-size:29px}.bureau{display:none}
+.route{margin:0 -16px;gap:0}.apres{display:grid;gap:16px;padding:16px 16px 0}
+/* La ligne du jour. Heures à gauche, ruban à 78 px, texte à 106 px. */
+.fil,.ligne-jour{list-style:none;margin:0;padding:0}.fil li,.ligne-jour li,.passe>summary{display:grid;grid-template-columns:66px minmax(0,1fr);column-gap:40px;position:relative;align-items:start;padding:0 16px 0 0}
+.fil time,.ligne-jour time,.passe time{text-align:right;font-weight:600;font-size:17px;line-height:26px;white-space:nowrap;padding-top:8px}
+.fil li::before,.passe:not([open])>summary::before,.trajet::before{content:"";position:absolute;left:78px;top:0;bottom:0;width:10px;background:var(--ruban)}
+.fil li::after,.passe:not([open])>summary::after,.ligne-jour .pas-point::after{content:"";position:absolute;box-sizing:border-box;left:72px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--papier);border:4px solid var(--ruban)}
+.fil li:not(.point)::after{left:76px;top:14px;width:14px;height:14px;border-width:3px}
+.fil .corps{padding:8px 0 12px;text-decoration:none;display:block;min-width:0;white-space:pre-line}a.corps:hover{text-decoration:underline}.fil .corps small{display:block;color:var(--doux);font-size:16px}
+.passe{background:var(--brume);border:0}.passe>.dedans{padding:0}.passe.seul{padding:8px 0}.passe .dedans>p,.passe .dedans p.doux,.passe.seul>div>p{padding:10px 16px}
+.passe>summary{min-height:64px;font:400 18px/1.35 Barlow,sans-serif;padding:0 16px 6px 0}.passe>summary b{font:400 18px/26px Barlow,sans-serif;padding-top:8px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.passe>summary small{color:var(--encre);text-decoration:underline;text-underline-offset:3px;line-height:28px}
+.passe[open]>summary{min-height:48px;padding:0 16px}.passe[open]>summary time,.passe[open]>summary b,.passe[open]>summary small{display:none}.repli.passe[open]>summary::after{all:unset;content:"Replier";grid-column:1/-1;text-decoration:underline;text-underline-offset:3px;padding:10px 0}
+.ligne-jour{border-top:3px solid var(--encre)}.ligne-jour li{min-height:44px;padding-bottom:8px}.ligne-jour li>div{padding-top:8px;min-width:0;display:grid;gap:6px;justify-items:start}
+.trajet::before{background:repeating-linear-gradient(var(--ruban) 0 14px,transparent 14px 22px)}
+.ligne-jour .c-soir{background:var(--soir)}.ligne-jour .c-nuit{background:var(--nuit);color:#eaf5e8}.c-nuit .calcul,.c-nuit .doux,.c-soir .calcul,.c-soir .doux{color:inherit}
+.ligne-jour .calcul,.marge{color:var(--calcul);font-size:16px}.pas-point time{color:var(--calcul)}.c-nuit time,.c-soir time{color:inherit}
+.pas-maintenant time{background:var(--encre);color:var(--papier);padding:5px 6px 6px 0;margin-right:-6px;line-height:20px;position:relative}.pas-maintenant.c-nuit time{background:#eaf5e8;color:#12241a}
+.pas-demi time{color:var(--sur-ruban);z-index:1}.pas-demi::after{content:"";position:absolute;inset:0 0 auto;height:44px;background:var(--ruban)}.pas-demi>*{position:relative;z-index:1}.pas-demi b{color:var(--sur-ruban);font-size:21px;line-height:28px;padding-bottom:12px}
+.pas-heure time{font-weight:400;color:var(--doux)}.pas-heure:not(.trajet)::after{content:"";position:absolute;left:72px;top:20px;width:22px;border-top:2px solid var(--doux)}.pas-nuit{min-height:40px!important}
+.prochain{display:grid;gap:4px;width:100%}.prochain h2{font-size:30px}.prochain a,.pas-point a{text-decoration:none}.prochain a{display:block;padding:4px 0;margin:-4px 0;min-height:44px}.pas-point a{display:block;padding:10px 0;margin:-10px 0}.prochain a:hover,.pas-point a:hover{text-decoration:underline}.chiffres{display:flex;flex-wrap:wrap;gap:0 16px;font-weight:600;font-size:21px}
+.ligne-jour p.alerte{padding:8px 12px;width:100%}.lu-seul{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* La journée couchée */
+.bande{position:relative;background:var(--brume);padding:34px 0 0;overflow:hidden}.bande i{position:absolute}.fond{top:0;bottom:0}.fond.soir{background:var(--soir)}.fond.nuit{background:var(--nuit)}
+.demi-v{top:0;bottom:0;width:4px;background:var(--ruban)}.etq-demi{position:absolute;z-index:1;top:0;background:var(--ruban);color:var(--sur-ruban);font-weight:600;font-size:15px;padding:3px 9px;white-space:nowrap}.ici{top:0;bottom:0;width:3px;background:var(--encre)}
+.piste{position:relative;height:52px}.quoi{position:absolute;left:0;top:0;background:var(--brume);padding:0 8px;font-size:15px;line-height:22px}.trait{top:27px;height:10px;background:var(--ruban)}.tirets{background:repeating-linear-gradient(90deg,var(--ruban) 0 14px,transparent 14px 22px)}
+.bande .point{top:23px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:4px solid var(--ruban);background:var(--papier)}.bande .nom{display:none}.axe{position:relative;display:flex;justify-content:space-between;background:var(--papier);padding:4px 0;font-size:15px;color:var(--doux)}
+.bilan h2+.bande{margin-top:8px}.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}.deux .btn{padding:8px 6px}details.sec[open]>summary .vide{display:none}
 /* Sections */
-details.sec{background:var(--page);border-radius:6px;border:1px solid var(--ligne)}
-details.sec>summary{list-style:none;cursor:pointer;padding:15px 16px;font-size:23px;display:flex;gap:12px;align-items:center;min-height:58px}
+details.sec{border-bottom:1px solid var(--ligne)}
+details.sec>summary{list-style:none;cursor:pointer;padding:10px 0;font-size:22px;display:flex;gap:12px;align-items:center;min-height:62px}
+details.sec>summary small{display:block;font:400 16px/1.35 Barlow,sans-serif;overflow-wrap:anywhere}details.sec>summary .vide{color:var(--doux)}
 summary::-webkit-details-marker{display:none}
 details.sec>summary::after{content:"";margin-left:auto;width:10px;height:10px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg);flex:none}
 details.sec[open]>summary::after{transform:rotate(225deg)}
-.contenu{padding:4px 16px 20px;display:grid;gap:18px}
+.contenu{padding:4px 0 22px;display:grid;gap:18px}
 .grille{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:start}
 .large{grid-column:1/-1}
 /* Champs */
@@ -85,17 +110,32 @@ dialog.heure[open]{display:grid;gap:10px}dialog::backdrop{background:rgb(8 20 13
 .apercu{width:100%;max-height:230px;background:var(--champ);border:1px solid var(--ligne);border-radius:4px}.apercu polyline{fill:none;stroke:var(--foret);stroke-width:2.5;stroke-linejoin:round}:root[data-theme=sombre] .apercu polyline{stroke:var(--doux)}.apercu .garde{fill:var(--ruban)}.apercu .laisse{fill:var(--champ);stroke:var(--doux);stroke-width:1.5}
 .coche{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;min-height:52px;cursor:pointer}.coche input{width:26px;height:26px;accent-color:var(--ruban)}
 @media(min-width:700px){dialog.heure{margin:auto;border-radius:10px}}
-.demi{padding:12px 16px;border:2px solid var(--ruban);border-radius:6px;font-weight:600;font-size:20px}p.alerte{border-radius:6px;font-size:20px}
+.demi{padding:10px 14px;border:2px solid var(--ruban);border-radius:6px;font-weight:600;font-size:18px}p.alerte{border-radius:6px;font-size:20px}
 .fiche{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px}.fiche li{display:flex;gap:12px;align-items:center;min-height:44px}.fiche .sym{width:32px;height:32px}
+/* Itinéraire : les points sur le même ruban */
+details[id$=-iti]{background:var(--brume);margin:0 -16px;padding:0 16px;border:0}details[id$=-iti] .choix>summary{min-height:44px}
+.repli.seg0,.repli.seg{border-top:0}.seg0>summary,.seg>summary{display:grid;grid-template-columns:50px minmax(0,1fr) 14px;column-gap:40px;min-height:58px;position:relative;padding:6px 0}.seg0 time,.seg time{text-align:right;font-weight:600;font-size:17px;white-space:nowrap}time.calcule{color:var(--calcul)}
+.seg0>summary::before,.seg>summary::before{content:"";position:absolute;left:62px;top:0;bottom:0;width:10px;background:repeating-linear-gradient(var(--ruban) 0 14px,transparent 14px 22px)}
+.seg0>summary>div,.seg>summary>div{display:contents}.seg0>summary>div>span,.seg>summary>div>span{position:relative}
+.seg0>summary>div>span::before,.seg>summary>div>span::before{content:"";position:absolute;box-sizing:border-box;left:-34px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--papier);border:4px solid var(--ruban)}
+.seg[open],.seg0[open]{border-bottom:1px solid var(--ligne)}
+/* Relevé météo */
+.rose .puce:nth-of-type(8){--x:-47px;--y:-47px}
+.rose .puce:nth-of-type(7){--x:-67px;--y:0px}
+.rose .puce:nth-of-type(6){--x:-47px;--y:47px}
+.rose .puce:nth-of-type(5){--x:0px;--y:67px}
+.rose .puce:nth-of-type(4){--x:47px;--y:47px}
+.rose .puce:nth-of-type(3){--x:67px;--y:0px}
+.rose .puce:nth-of-type(2){--x:47px;--y:-47px}
+.rose .puce:nth-of-type(1){--x:0px;--y:-67px}
+.avant{color:var(--doux);font-size:16px}.pas1{font-size:26px;font-weight:600}
+.vent{display:grid;grid-template-columns:184px minmax(0,1fr);gap:16px;align-items:center}.vent>div:last-child{display:grid;gap:12px}
+.puces.rose{position:relative;width:184px;height:184px;border-radius:50%;background:var(--brume);display:block}.rose .puce{position:absolute;left:calc(50% - 24px);top:calc(50% - 24px);width:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:none;font-weight:600;transform:translate(var(--x),var(--y))}.rose .puce[aria-pressed=true]{background:var(--foret)}
+.rose .sym{position:absolute;left:46px;top:46px;width:92px;height:92px;color:var(--ruban)}
 .barre.serre{gap:6px;padding-inline:7px}.barre.serre .btn{padding:4px;font-size:18px}
 .marees{border:1px solid var(--ligne);border-radius:6px;background:var(--page);padding:14px 16px;display:grid;gap:8px}.marees ul{list-style:none;margin:0;padding:0}.marees li{display:grid;grid-template-columns:1fr auto 62px;gap:14px;padding:6px 0;border-bottom:1px solid var(--ligne)}.marees li span:last-child{text-align:right}.marees .suiv{color:var(--calcul);font-weight:600}
 .puces.colonne{display:grid}.puces.colonne .puce{justify-content:flex-start}
 .barre.etages .btn.fort{grid-column:1/-1;min-height:58px}.barre.etages .btn{min-height:54px}.barre.etages>div{display:contents}
-/* Blocs repliables : segments, suite du relevé météo */
-.repli{border-top:2px solid var(--encre)}.repli>summary{list-style:none;cursor:pointer;min-height:58px;padding:10px 0;display:flex;gap:12px;align-items:center;font:400 18px/1.35 Barlow,sans-serif}
-.repli>summary b{font:600 21px/1.2 "Barlow Condensed",sans-serif;display:block}.repli>summary small{display:block;font-size:16px;color:var(--doux)}
-.repli>summary::after{content:"";margin:0 4px 0 auto;width:9px;height:9px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg);flex:none}.repli[open]>summary::after{transform:rotate(225deg)}
-.repli>.dedans{display:grid;gap:14px;padding:4px 0 18px}.contenu>.seg+.seg{margin-top:-18px}.suite{border-bottom:2px solid var(--encre)}
 .seg .grille{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
 .totaux{border-top:2px solid var(--encre);padding-top:12px;display:flex;flex-wrap:wrap;gap:6px 26px;color:var(--calcul);font-weight:600}
 .totaux span span{color:var(--encre);font-weight:400}
@@ -106,24 +146,26 @@ dialog.heure[open]{display:grid;gap:10px}dialog::backdrop{background:rgb(8 20 13
 .toast span{flex:1}.toast{position:fixed;left:12px;right:12px;bottom:calc(var(--bas,0px) + 14px);z-index:9;margin:auto;max-width:560px;background:var(--encre);color:var(--page);border-radius:6px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
 .toast button{min-height:48px;background:none;border:0;font-weight:600;text-decoration:underline;padding:0 10px;cursor:pointer}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--ligne);vertical-align:top}th{font-weight:600}
-.gauche,.droite{display:grid;gap:16px;min-width:0}
 @media(prefers-reduced-motion:no-preference){details.sec>summary::after{transition:transform .15s}}
 /* Fin d'une fiche : « Terminé » reste sous le pouce */
 .pied{position:fixed;inset:auto 0 0;z-index:6;background:var(--foret);color:var(--sur-foret);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 2fr;gap:9px}.pied .btn{min-height:56px}.pied .btn.lien{color:inherit}
 .btn.encours{flex-direction:column;gap:0;min-height:66px}.encours small{font-weight:400;font-size:16px}
-a.ico{color:inherit}.ico.vide{opacity:.3;border-style:dashed}.sanspoint{justify-content:space-between}
+a.ico{color:inherit}.ico.vide{opacity:.3;border-style:dashed}.sanspoint{display:grid;gap:6px;justify-items:start}
 .doux a{display:inline-block;padding:12px 0;margin:-12px 0}.choix>summary{min-width:48px}
-.puces.ciel{display:grid;grid-template-columns:repeat(3,1fr)}.ciel .puce{justify-content:flex-start;padding:5px 8px;min-width:0}.ciel .puce small{display:block}.ciel .puce:last-child{grid-column:span 3}
+.puces.ciel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.ciel .puce{flex-direction:column;gap:2px;padding:6px 2px;min-width:0;min-height:60px;text-align:center;border-color:transparent;background:var(--brume)}.ciel .puce[aria-pressed=true]{background:var(--foret)}.ciel .puce small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .puces.vents{display:grid;grid-template-columns:repeat(4,1fr)}
 .barre.deborde{grid-template-columns:1fr 1fr}.barre.deborde .btn{min-height:50px}.barre.deborde.pair .fort{grid-column:1/-1}
-@media(max-width:300px){.tete{position:static;flex-wrap:wrap}.tete a{padding:0 8px}.puces.ciel{grid-template-columns:1fr 1fr}.ciel .puce:last-child{grid-column:span 2}.pied{grid-template-columns:1fr 1fr}.pied .btn{min-height:48px;padding:4px}html{scroll-padding-top:16px}td,th{display:block}th{border:0;padding-bottom:0}.puces.vents{gap:4px}.vents .puce{min-width:0;padding:4px}.champ .saisie{flex-wrap:wrap}.champ .saisie input{flex:1 1 120px}}
+@media(max-width:300px){.tete{position:static;flex-wrap:wrap}.tete a{padding:0 8px}.puces.ciel{grid-template-columns:repeat(3,minmax(0,1fr))}.vent{grid-template-columns:minmax(0,1fr)}.puces.rose{margin:0 -10px}.jours{grid-template-columns:44px minmax(0,1fr) 44px}.jours .ico{width:44px}.onglets button{font-size:16px;padding:0}.fil li,.ligne-jour li,.passe>summary{grid-template-columns:56px minmax(0,1fr);column-gap:26px;padding-right:8px}.fil time,.ligne-jour time,.passe time{font-size:15px}.fil li::before,.passe:not([open])>summary::before,.trajet::before{left:62px;width:8px}.fil li::after,.passe:not([open])>summary::after,.ligne-jour .pas-point::after{left:57px;width:18px;height:18px}.fil li:not(.point)::after{left:60px;width:12px;height:12px}.pas-heure:not(.trajet)::after{left:58px;width:16px}.prochain h2{font-size:24px}.axe{flex-wrap:wrap}.pied{grid-template-columns:1fr 1fr}.pied .btn{min-height:48px;padding:4px}html{scroll-padding-top:16px}td,th{display:block}th{border:0;padding-bottom:0}.puces.vents{gap:4px}.vents .puce{min-width:0;padding:4px}.champ .saisie{flex-wrap:wrap}.champ .saisie input{flex:1 1 120px}}
 /* Téléphone couché : la barre passe sur le côté pour laisser la hauteur à la page */
 @media(min-width:600px) and (max-width:999px) and (max-height:480px){
  .tete,.tete a{min-height:44px}main{padding:10px 16px 24px;gap:12px}html{scroll-padding:56px 0 16px}
  .barre,.barre.serre,.barre.etages{inset:44px 0 0 auto;width:150px;grid-template-columns:1fr;grid-auto-rows:1fr;padding:7px calc(7px + env(safe-area-inset-right)) 7px 7px;gap:7px;overflow:auto}.barre .btn,.barre.etages .btn,.barre.etages .btn.fort{min-height:44px}
- main.jour{padding-right:calc(166px + env(safe-area-inset-right))}.jour .haut{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}.jour .haut>.rang{flex:1 0 100%}.demi{padding:6px 14px}.prochain{padding:12px 14px;gap:4px}.prochain h2{font-size:28px}
+ main.jour{padding:0 calc(166px + env(safe-area-inset-right)) 24px 16px}.haut{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:end}.jours{min-height:48px}.jours h1{font-size:19px;line-height:1.1}.jours p{font-size:14px;line-height:1.2}.onglets button{min-height:46px}.demi{padding:6px 14px}.prochain h2{font-size:27px}
  .toast{bottom:12px;right:166px}.pied{padding-block:5px}.pied .btn{min-height:46px}main:has(.pied){padding-bottom:76px}}
 @media(max-height:260px){.barre{display:none}}
-@media(min-width:1000px){.jour{grid-template-columns:390px 1fr;align-items:start}.jour>.haut{grid-column:1/-1}.jour>.gauche{position:sticky;top:76px;max-height:calc(100vh - 116px - var(--bas,0px));overflow:auto}
- .barre{left:max(16px,calc(50vw - 574px));right:auto;bottom:16px;width:390px;border-radius:8px;padding:8px}.toast{left:auto;right:max(16px,calc(50vw - 574px));bottom:16px;width:520px}
- .pied{position:static;background:none;color:inherit;padding:0;display:flex}.pied .btn.fort{order:-1;min-width:180px}}
+@media(min-width:1000px){.jour{grid-template-columns:390px minmax(0,1fr);align-items:start;column-gap:44px;row-gap:20px;padding-top:14px}
+ .haut{grid-column:1/-1;margin:0;background:none;color:inherit;padding:0}.jours{grid-template-columns:52px 52px 1fr;text-align:left}.jours>div{order:3;padding-left:14px}.jours .ico{border-color:var(--doux);background:var(--page)}.jours .vide{visibility:visible}.jours h1{font-size:32px}.jours p{font-size:17px}.onglets,.mobile{display:none}
+ .bureau{display:contents}.bureau>div>.bande{grid-column:1/-1}.jour .volet{display:grid}.jour>.route{margin:0;grid-row:3/span 2;position:sticky;top:76px;max-height:calc(100vh - 108px - var(--bas,0px));overflow:auto}.jour>.plan,.jour>.bilan{grid-column:2;padding-top:0}.apres{padding-inline:0}
+ .bande .nom{display:block;position:absolute;top:44px;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px;background:var(--brume)}.piste{height:88px}.bande{border-radius:6px 6px 0 0}details[id$=-iti]{margin:0}.seg .grille{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+ .barre{left:max(16px,calc(50vw - 574px));right:auto;bottom:16px;width:390px;border-radius:8px;padding:8px;box-shadow:0 18px 0 0 var(--papier)}.toast{left:auto;right:max(16px,calc(50vw - 574px));bottom:16px;width:520px}
+ .pied{position:static;background:none;color:inherit;padding:0;display:flex}main:has(.releve){max-width:820px}.pied .btn.fort{order:-1;min-width:180px}}

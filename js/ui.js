@@ -32,11 +32,11 @@ export function champ(r, k, label, o = {}) {
     if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault();
     const l = [...document.querySelectorAll('main input[type=text],main textarea')].filter(x => x.checkVisibility()); l[l.indexOf(zone) + 1]?.focus();
   });
-  zone.value = lire(r, k);
+  zone.value = lire(r, k); if (o.pas) zone.inputMode = 'text';
   const ecrire = v => { ecrireChamp(r, k, v); if (zone.value !== v) zone.value = v; };
   zone.addEventListener('input', () => ecrire(zone.value));
   const bas = h('div', { class: 'calcul', hidden: true }), lu = h('span', { class: 'aide', hidden: true }), conv = o.position && h('span', { class: 'calcul', hidden: true }), sym = h('span');
-  const bloc = h('div', { class: `champ ${o.classe || ''}` }, h('label', { for: id }, label, ' ', sym), h('div', { class: 'saisie' }, zone,
+  const bloc = h('div', { class: `champ ${o.classe || ''}` }, h('label', { for: id }, label, ' ', sym), o.avant && vivant(() => { const x = o.avant(); return x && h('span', { class: 'avant' }, x); }), h('div', { class: 'saisie' }, zone, o.pas && [['−', 'un de moins', -1], ['+', 'un de plus', 1]].map(([t, n, d]) => h('button', { type: 'button', class: 'ico pas1', 'aria-label': `${label} : ${n}`, onclick: () => { const v = o.pas(zone.value || o.depart?.() || '0'); if (v !== null) ecrire(String(v + d).replace('.', ',')); } }, t)),
     o.heure && boutonHeure(ecrire, zone, label), o.date && boutonDate(ecrire, zone, label), o.position && boutonPosition(ecrire, label)),
     o.heure && o.heure() && h('button', { class: 'maintenant', type: 'button', 'aria-label': `${label} : maintenant`, onclick: () => ecrire(maintenant()) }, 'Maintenant'), bas, lu, conv, o.aide && h('span', { class: 'aide' }, o.aide));
   let cle = null;
@@ -101,8 +101,10 @@ export function toast(txt, annuler, autre) {
   document.body.append(t); minuterie = setTimeout(() => t.remove(), annuler ? 10000 : 6000);
 }
 const ouverts = JSON.parse(sessionStorage.getItem('ouverts') || '{}');
+/** titre : texte, ou [texte, resume()] pour montrer ce que la section contient quand elle est fermée. */
 export function section(cle, titre, defaut, ...contenu) {
-  const d = h('details', { class: 'sec', id: cle, open: ouverts[cle] ?? defaut }, h('summary', {}, titre), h('div', { class: 'contenu' }, contenu));
+  const [nom, resume] = [titre].flat();
+  const d = h('details', { class: 'sec', id: cle, open: ouverts[cle] ?? defaut }, h('summary', {}, resume ? h('span', {}, nom, vivant(() => { const x = resume(); return h('small', { class: x ? null : 'vide' }, x || 'Rien de noté'); })) : nom), h('div', { class: 'contenu' }, contenu));
   return retenir(d, cle);
 }
 /** Retient ce que la personne ouvre ou ferme. L'état par défaut n'est pas retenu : il doit suivre la journée. */
@@ -111,9 +113,10 @@ function retenir(d, cle) {
   d.addEventListener('toggle', () => { if (d.open === connu) return; connu = ouverts[cle] = d.open; try { sessionStorage.setItem('ouverts', JSON.stringify(ouverts)); } catch {} });
   return d;
 }
-/** Bloc repliable avec un résumé toujours à jour. resume() renvoie [titre, détail]. */
+/** Bloc repliable avec un résumé toujours à jour. resume() renvoie [titre, détail, heure]. */
 export function repli(cle, classe, resume, ...contenu) {
-  return retenir(h('details', { class: `repli ${classe}`, id: cle, open: !!ouverts[cle] }, h('summary', {}, vivant(() => { const [t, d] = resume(); return h('span', {}, h('b', {}, t), d && h('small', {}, d)); })), h('div', { class: 'dedans' }, contenu)), cle);
+  const defaut = Array.isArray(classe) && classe[1]; classe = [classe].flat()[0];
+  return retenir(h('details', { class: `repli ${classe}`, id: cle, open: ouverts[cle] ?? defaut }, h('summary', {}, vivant(() => { const [t, d, q] = resume(); return [q !== undefined && h('time', { class: q?.[1] ? 'calcule' : null }, q?.[0] || ''), h('span', {}, h('b', {}, t), d && h('small', {}, d))]; })), h('div', { class: 'dedans' }, contenu)), cle);
 }
 export const plier = (cle, ouvert) => { ouverts[cle] = ouvert; };
 export function montrer(id) { const e = document.getElementById(id); if (!e) return; for (let s = e.closest('details'); s; s = s.parentElement.closest('details')) s.open = true; e.scrollIntoView({ block: 'start' }); }
