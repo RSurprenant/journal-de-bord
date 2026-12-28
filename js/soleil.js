@@ -58,15 +58,16 @@ const plat = s => ` ${s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLower
 const TRIES = LIEUX.map(l => [plat(l[0]), ...l]).sort((a, b) => b[0].length - a[0].length);
 export const lieuConnu = txt => { const t = plat(String(txt || '')), l = TRIES.find(x => t.includes(x[0])); return l ? { nom: l[1], pos: [l[2], l[3]] } : null; };
 
-/** { lever, coucher } en Date, ou null si le soleil ne se lève ou ne se couche pas ce jour-là. */
-export function soleil(iso, [lat, lon]) {
+/** angle : 90,833 = lever et coucher ; 96 = aube et crépuscule civils.
+ * { lever, coucher } en Date, ou null si le soleil ne se lève ou ne se couche pas ce jour-là. */
+export function soleil(iso, [lat, lon], angle = 90.833) {
   const [a, m, j] = iso.split('-').map(Number), minuit = Date.UTC(a, m - 1, j), sin = d => Math.sin(d * rad), cos = d => Math.cos(d * rad);
   const calc = (min, sens) => {
     const T = ((minuit + min * 6e4) / 864e5 + 2440587.5 - 2451545) / 36525, L = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360, G = 357.52911 + T * (35999.05029 - 0.0001537 * T), e = 0.016708634 - T * 0.000042037;
     const c = sin(G) * (1.914602 - T * 0.004817) + sin(2 * G) * 0.019993 + sin(3 * G) * 0.000289, om = 125.04 - 1934.136 * T, la = L + c - 0.00569 - 0.00478 * sin(om), ob = 23.439291 - 0.0130042 * T + 0.00256 * cos(om);
     const dec = Math.asin(sin(ob) * sin(la)), y = Math.tan(ob * rad / 2) ** 2;
     const eq = 4 / rad * (y * sin(2 * L) - 2 * e * sin(G) + 4 * e * y * sin(G) * cos(2 * L) - y * y / 2 * sin(4 * L) - 1.25 * e * e * sin(2 * G));
-    const H = cos(90.833) / (cos(lat) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec);
+    const H = cos(angle) / (cos(lat) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec);
     return Math.abs(H) > 1 ? NaN : 720 - 4 * lon - eq + sens * 4 * Math.acos(H) / rad;
   };
   const vers = s => { let t = 720 - 4 * lon; for (let i = 0; i < 4; i++) t = calc(t, s); return t; };

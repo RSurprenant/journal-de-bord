@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/plusieurs_copies.py (demande playwright)
+import _volets
 import asyncio,subprocess,os,sys,json
 from playwright.async_api import async_playwright as P
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); srv=subprocess.Popen(['python3','-m','http.server','8143','-d',R],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL); U='http://localhost:8143/'; bad=[]
@@ -25,7 +26,7 @@ async def m():
     k=await onglet(cx,'#/jour/B'); await g.get_by_label('Azimut de secours').evaluate("e=>e.closest('details').open=true"); await k.get_by_label('Azimut de secours').evaluate("e=>e.closest('details').open=true")
     await g.get_by_label('Azimut de secours').fill('270'); await k.get_by_label('Références des cartes').fill('22A'); await g.wait_for_timeout(200); await g.reload(); await g.wait_for_timeout(400); ck('deux copies : rien d’écrasé',await g.get_by_label('Azimut de secours').input_value()=='270' and await g.get_by_label('Références des cartes').input_value()=='22A')
     # 4. cachée puis revenue
-    await k.evaluate(CACHER,True); await k.wait_for_timeout(150); await k.evaluate(CACHER,False); await k.wait_for_timeout(200); await k.get_by_label('Lieu',exact=True).first.fill('Percé'); await k.wait_for_timeout(200); await k.reload(); await k.wait_for_timeout(300); ck('enregistre après un retour','Percé' in await k.locator('.haut').inner_text())
+    await k.evaluate(CACHER,True); await k.wait_for_timeout(150); await k.evaluate(CACHER,False); await k.wait_for_timeout(200); await k.get_by_label('Lieu',exact=True).first.fill('Percé'); await k.wait_for_timeout(200); await k.reload(); await k.wait_for_timeout(300); ck('enregistre après un retour','Percé' in await k.locator('.titre').inner_text())
     # 5. copie locale pleine : la base prend le relais
     await k.evaluate("(()=>{let s='x'.repeat(5e5);try{for(let i=0;;i++)localStorage.setItem('plein'+i,s)}catch{}s='x'.repeat(500);try{for(let i=0;;i++)localStorage.setItem('petit'+i,s)}catch{}})()")
     await k.locator('.barre').get_by_text('Note',exact=True).click(); await k.locator('textarea').fill('Stockage plein '+'y'*900); await k.wait_for_timeout(400); ck('enregistré quand même',await k.locator('.etat').inner_text()=='Enregistré',await k.locator('.etat').inner_text()); h=await k.evaluate('location.hash'); await k.close(); k=await onglet(cx,h); await k.wait_for_timeout(600); ck('relu depuis la base',(await k.locator('textarea').input_value()).startswith('Stockage plein')); await cx.close()

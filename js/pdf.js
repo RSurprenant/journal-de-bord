@@ -86,7 +86,7 @@ export async function creerPdf(jours, titre) {
     titreSec('Plan d’itinéraire');
     rangee([etq(2.5, 'Lieu', V.lieu), etq(1.9, 'Activité', V.activite), etq(2.4, 'Date', V.date), etq(1, 'Jour', J.numero), etq(2.4, 'Responsable de sortie', V.responsable)]);
     rangee([etq(2.8, 'Références des cartes', V.cartes), etq(1.7, 'Déclinaison magnétique', V.declinaison), etq(1.7, 'Système géodésique', V.geodesie), etq(2.2, 'Guides de référence', V.guides), etq(1.8, 'Azimut de secours', V.azimutSecours)]);
-    rangee([etq(1, 'Planification : risques et obstacles anticipés', V.planif, { min: 3 })]);
+    rangee([etq(3, 'Planification : risques et obstacles anticipés', V.planif, { min: 3 }), ...(!J.ski && V.demiTour ? [etq(1, 'Heure de demi-tour', V.demiTour)] : [])]);
     rangee([etq(1, 'Rétrospection : risques et obstacles rencontrés, observations', V.retro, { min: 3 })]);
     y -= 6; titreSec('Segments', 90); const W = [.6, 2.4, 1.05, .95, 1, 2.6, .95, .95];
     const teteSeg = ['N°', 'Lieu et coordonnées', 'Azimut magn.', 'Distance', 'Dénivelé', 'Terrain et sources de risque', 'Temps estimé', 'Temps réel'].map((t, i) => tete(W[i], t)); rangee(teteSeg); repete = teteSeg;

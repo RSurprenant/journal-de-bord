@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/pdf.py (demande playwright et poppler-utils)
+import _volets
 import os,tempfile; R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); SH=tempfile.mkdtemp()+'/'
 import asyncio,subprocess,json,time
 from playwright.async_api import async_playwright as P

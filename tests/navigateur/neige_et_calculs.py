@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/neige_et_calculs.py (demande playwright et poppler-utils)
+import _volets
 import asyncio,subprocess,json,os,sys,tempfile,datetime as dt
 from playwright.async_api import async_playwright as P
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); SH=(sys.argv[1] if len(sys.argv)>1 else tempfile.mkdtemp())+'/'
@@ -25,17 +26,17 @@ async def m():
     await g.locator('.seg').nth(1).get_by_label('Vitesse de base (km/h)',exact=True).fill('plus lent'); await w(); ck('vitesse pas claire: rien',await ph('Temps estimé',1)=='2 h 15' and await g.locator('.seg').nth(1).locator('.calcul button').count()==0); await g.locator('.seg').nth(1).get_by_label('Vitesse de base (km/h)',exact=True).fill('')
     # avalanche
     await V('Bulletin d’avalanche').fill('Avalanche Québec, 7 h 30'); await B('3 Considérable').click(); await B('2 Modéré',1).click(); await g.locator('summary',has_text='Types de problèmes').click(); await B('Plaque à vent').click(); await B('Corniche').click(); await V('Heure de demi-tour').fill('13 h 00'); await w()
-    ck('problèmes',await V('Problèmes d’avalanche').input_value()=='Plaque à vent, Corniche'); await g.locator('details[id$=-neige]').screenshot(path=SH+'ski.png'); await g.evaluate('scrollTo(0,0)'); await g.locator('.barre .fort').click(); await w(); await g.screenshot(path=SH+'jour.png'); ck('demi-tour affiché',await g.get_by_text('Demi-tour à 13 h 00').count()==1)
+    ck('problèmes',await V('Problèmes d’avalanche').input_value()=='Plaque à vent, Corniche'); await g.locator('details[id$=-neige]').screenshot(path=SH+'ski.png'); await g.evaluate('scrollTo(0,0)'); await g.locator('.barre .fort').click(); await w(); await g.screenshot(path=SH+'jour.png'); ck('demi-tour affiché',await g.locator('.pas-demi',has_text='13 h 00').count()==1)
     ck('arrivée estimée 11 h 10',await ph('Arrivée estimée')=='11 h 10')
     # météo, tendances
     for h,t,pr in [(8,'-12','1012'),(11,'-8','1003')]:
       await T(h,30); await g.locator('.barre').get_by_text('Météo').click(); await V('Température (°C)').fill(t); await V('Pression (hPa)').fill(pr); await w(); last=[await ph('Tendance de la température'),await ph('Tendance de la pression')]; await g.get_by_role('link',name='Terminé').click()
-    ck('tendances',last==['↗','↓'],last); ck('fil','-8 °C ↗' in (await g.locator('.fil').inner_text()).replace('\u00a0',' '))
+    ck('tendances',last==['↗','↓'],last); ck('fil','-8 °C ↗' in (await g.locator('.fil').text_content()).replace('\u00a0',' '))
     await g.locator('.barre').get_by_text('Météo').click(); await g.get_by_role('link',name='Fiche des symboles').click(); await w(); await g.screenshot(path=SH+'fiche.png',full_page=True); ck('fiche',await g.locator('.fiche svg').count()==52,await g.locator('.fiche svg').count()); await g.get_by_role('link',name='Retour').click(); await w(); ck('retour au relevé',await g.get_by_role('heading',name='Relevé météo').count()==1); await g.get_by_role('link',name='Terminé').click()
     # neige
     await g.locator('.barre').get_by_text('Neige').click(); await B('Whoumf').click(); await V('Neige fraîche (cm)').fill('25'); await V('Inclinaison (°)').fill('32'); await B('SE').click(); await g.screenshot(path=SH+'neige.png'); await g.get_by_role('link',name='Terminé').click()
     await g.locator('details[id$=-neige]').evaluate('e=>e.open=true'); await B('Test du manteau').click(); await g.get_by_role('button',name='CT test de compression').click(); await V('Résultat').fill('CTM 15, SP'); await V('Profondeur de la rupture (cm)').fill('35'); await g.get_by_role('link',name='Terminé').click(); await w()
-    f=(await g.locator('.fil').inner_text()).replace('\u00a0',' '); ck('neige dans le fil','signes : Whoumf' in f and 'Test : CT, CTM 15, SP, à 35 cm' in f,f)
+    f=(await g.locator('.fil').text_content()).replace('\u00a0',' '); ck('neige dans le fil','signes : Whoumf' in f and 'Test : CT, CTM 15, SP, à 35 cm' in f,f)
     await T(13,5); await g.reload(); await w(300); ck('demi-tour passé',await g.get_by_text('Heure de demi-tour passée').count()==1); ck('débordement',await g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)
     async with g.expect_download() as d: await B('PDF de la journée').click()
     await (await d.value).save_as(SH+'ski.pdf'); t=subprocess.run(['pdftotext','-layout',SH+'ski.pdf','-'],capture_output=True,text=True).stdout

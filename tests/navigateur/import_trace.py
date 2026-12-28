@@ -1,4 +1,5 @@
 # Lancer depuis n'importe où : python3 tests/navigateur/import_trace.py (demande playwright)
+import _volets
 import asyncio,subprocess,os,sys,json
 from playwright.async_api import async_playwright as P
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); srv=subprocess.Popen(['python3','-m','http.server','8151','-d',R],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL); U='http://localhost:8151/'; bad=[]
